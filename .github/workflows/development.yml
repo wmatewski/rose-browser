@@ -11,6 +11,8 @@ on:
         required: false
 permissions:
   contents: read
+  id-token: write
+  attestations: write
 concurrency:
   group: development-${{ github.ref }}
   cancel-in-progress: false
@@ -77,7 +79,31 @@ jobs:
           }
           pathlib.Path(sys.argv[1]).write_text(json.dumps(data, indent=2) + "\n")
           PY
-          (cd "$OUT" && sha256sum ./*.tar.* build-info.json > SHA256SUMS)
+          mkdir -p "$RUNNER_TEMP/rose-browser-unpacked"
+          archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
+          tar -xf "$archive" -C "$RUNNER_TEMP/rose-browser-unpacked" --no-same-owner
+      - name: Generate SPDX SBOM from the packaged browser
+        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/rose-browser-unpacked
+          format: spdx-json
+          output-file: ${{ runner.temp }}/rose-browser-artifacts/rose-browser.spdx.json
+          syft-version: v1.57.2
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest the browser archive and SBOM
+        id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/rose-browser-artifacts/*
+      - name: Include provenance bundle and final checksums
+        env:
+          OUT: ${{ runner.temp }}/rose-browser-artifacts
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          set -Eeuo pipefail
+          cp "$PROVENANCE_BUNDLE" "$OUT/rose-browser.provenance.sigstore.json"
+          (cd "$OUT" && sha256sum ./*.tar.* build-info.json rose-browser.spdx.json rose-browser.provenance.sigstore.json > SHA256SUMS)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rose-browser-development-${{ github.sha }}
