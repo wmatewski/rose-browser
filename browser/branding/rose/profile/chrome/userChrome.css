@@ -1,5 +1,208 @@
-:root { --rose-accent:#c4516b; --rose-accent-hover:#dc788d; --rose-chrome-bg:#171518; --rose-chrome-surface:#211e22; --rose-chrome-border:#393238; --rose-chrome-text:#eee8ea; --toolbar-bgcolor:var(--rose-chrome-bg)!important; --toolbar-color:var(--rose-chrome-text)!important; --chrome-color:var(--rose-chrome-text)!important; --chrome-secondary-background-color:var(--rose-chrome-surface)!important; --chrome-nav-bar-controls-border-color:var(--rose-chrome-border)!important; --tab-selected-bgcolor:var(--rose-chrome-surface)!important; --focus-outline-color:var(--rose-accent-hover)!important; }
-#navigator-toolbox { border-bottom:1px solid var(--rose-chrome-border)!important; background:var(--rose-chrome-bg)!important; }
-#urlbar-background,#searchbar { border:1px solid var(--rose-chrome-border)!important; border-radius:12px!important; background:var(--rose-chrome-surface)!important; }
-#urlbar[focused="true"]>#urlbar-background { border-color:var(--rose-accent)!important; box-shadow:0 0 0 2px color-mix(in srgb,var(--rose-accent) 24%,transparent)!important; }
-.tabbrowser-tab[visuallyselected="true"] .tab-background { border-top:2px solid var(--rose-accent)!important; background:var(--rose-chrome-surface)!important; }
+/* Rose's native Firefox chrome. Keep controls and accessibility semantics native. */
+:root {
+  --rose-bg: #171518;
+  --rose-surface: #211e22;
+  --rose-surface-raised: #2a252a;
+  --rose-border: #393238;
+  --rose-text: #f0eaed;
+  --rose-muted: #b6aeb2;
+  --rose-accent: #c4516b;
+  --rose-accent-hover: #dc788d;
+  --rose-focus: #ee92a4;
+  --toolbar-bgcolor: var(--rose-bg) !important;
+  --toolbar-color: var(--rose-text) !important;
+  --chrome-color: var(--rose-text) !important;
+  --chrome-secondary-background-color: var(--rose-surface) !important;
+  --chrome-nav-bar-controls-border-color: var(--rose-border) !important;
+  --tab-selected-bgcolor: var(--rose-surface) !important;
+  --tab-hover-background-color: color-mix(in srgb, var(--rose-text) 7%, transparent) !important;
+  --focus-outline-color: var(--rose-focus) !important;
+  --toolbarbutton-hover-background: color-mix(in srgb, var(--rose-text) 9%, transparent) !important;
+  --toolbarbutton-active-background: color-mix(in srgb, var(--rose-accent) 20%, transparent) !important;
+  --arrowpanel-background: var(--rose-surface) !important;
+  --arrowpanel-color: var(--rose-text) !important;
+  --arrowpanel-border-color: var(--rose-border) !important;
+  color-scheme: dark;
+}
+
+/* Window frame and toolbars */
+#navigator-toolbox {
+  background: var(--rose-bg) !important;
+  color: var(--rose-text) !important;
+  border-bottom: 1px solid var(--rose-border) !important;
+  box-shadow: 0 5px 18px rgb(0 0 0 / 12%);
+}
+
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar {
+  background: var(--rose-bg) !important;
+  color: var(--rose-text) !important;
+  border: 0 !important;
+}
+
+#nav-bar {
+  min-height: 48px !important;
+  padding: 4px 10px !important;
+}
+
+#nav-bar toolbarbutton,
+#TabsToolbar toolbarbutton {
+  border-radius: 9px !important;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease !important;
+}
+
+#nav-bar toolbarbutton:hover,
+#TabsToolbar toolbarbutton:hover {
+  background: var(--toolbarbutton-hover-background) !important;
+}
+
+#nav-bar toolbarbutton:active {
+  transform: scale(.94);
+}
+
+/* Horizontal and vertical tabs keep Firefox's native drag, group and pin behavior. */
+#tabbrowser-tabs .tabbrowser-tab {
+  --tab-border-radius: 9px;
+  color: var(--rose-muted) !important;
+  transition: color 140ms ease, opacity 140ms ease !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab:hover {
+  color: var(--rose-text) !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab .tab-background {
+  border-radius: 9px !important;
+  border: 1px solid transparent !important;
+  transition: background-color 150ms ease, border-color 150ms ease !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab[visuallyselected="true"] {
+  color: var(--rose-text) !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab[visuallyselected="true"] .tab-background {
+  background: var(--rose-surface-raised) !important;
+  border-color: var(--rose-border) !important;
+  box-shadow: inset 0 2px 0 var(--rose-accent) !important;
+}
+
+#tabbrowser-tabs .tabbrowser-tab[pinned] .tab-background {
+  border-radius: 8px !important;
+}
+
+#tabbrowser-tabs .tab-close-button {
+  border-radius: 7px !important;
+}
+
+#tabbrowser-tabs tab-group {
+  --tab-group-color-pale: color-mix(in srgb, var(--tab-group-color) 20%, var(--rose-surface));
+}
+
+/* Address and search fields */
+#urlbar-background,
+#searchbar {
+  min-height: 36px !important;
+  border: 1px solid var(--rose-border) !important;
+  border-radius: 12px !important;
+  background: var(--rose-surface) !important;
+  box-shadow: none !important;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background,
+#searchbar:focus-within {
+  border-color: var(--rose-accent) !important;
+  background: var(--rose-surface-raised) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rose-accent) 22%, transparent) !important;
+}
+
+#urlbar-input,
+#searchbar .searchbar-textbox {
+  color: var(--rose-text) !important;
+}
+
+#urlbar .urlbarView,
+.urlbarView,
+.urlbarView-body-outer {
+  background: var(--rose-surface) !important;
+  color: var(--rose-text) !important;
+  border-color: var(--rose-border) !important;
+}
+
+.urlbarView-row[selected],
+.urlbarView-row:hover {
+  background: var(--rose-surface-raised) !important;
+}
+
+/* Native sidebar and panels */
+#sidebar-box,
+sidebar-main {
+  background: var(--rose-bg) !important;
+  color: var(--rose-text) !important;
+  border-color: var(--rose-border) !important;
+}
+
+#sidebar-box #sidebar-header,
+#sidebar-box #sidebar-search-container {
+  background: var(--rose-bg) !important;
+  color: var(--rose-text) !important;
+  border-color: var(--rose-border) !important;
+}
+
+panel,
+menupopup,
+.panel-arrowcontent {
+  color: var(--rose-text) !important;
+  background: var(--rose-surface) !important;
+  border-color: var(--rose-border) !important;
+  border-radius: 12px !important;
+}
+
+menupopup menuitem,
+menupopup menu {
+  border-radius: 7px !important;
+  margin-inline: 4px !important;
+}
+
+menupopup menuitem:hover,
+menupopup menu:hover {
+  background: var(--rose-surface-raised) !important;
+}
+
+#appMenu-popup .panel-subview-body,
+#appMenu-popup .panel-header {
+  background: var(--rose-surface) !important;
+  color: var(--rose-text) !important;
+}
+
+/* Compact density uses the built-in Firefox density setting. */
+:root[uidensity="compact"] #nav-bar {
+  min-height: 40px !important;
+  padding-block: 1px !important;
+}
+
+:root[uidensity="compact"] #urlbar-background,
+:root[uidensity="compact"] #searchbar {
+  min-height: 31px !important;
+  border-radius: 10px !important;
+}
+
+/* Never animate focus away or force motion on users who disable it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+:root:focus-visible,
+toolbarbutton:focus-visible,
+.tabbrowser-tab:focus-visible {
+  outline-color: var(--rose-focus) !important;
+}
