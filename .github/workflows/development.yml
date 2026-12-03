@@ -33,7 +33,7 @@ jobs:
           base="$BEFORE"
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="$(git rev-list --max-count=2 HEAD | tail -n1)"; fi
           changed="$(git diff --name-only "$base" HEAD)"
-          if grep -Eq '^(browser/|upstream/|build/|moz\.config$|moz\.build$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
+          if grep -Eq '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.config$|moz\.build$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
   build:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
@@ -49,7 +49,7 @@ jobs:
             .cache/mozbuild
             .cache/rust
             .cache/sccache
-          key: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'build/mozconfig') }}
+          key: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'build/mozconfig', 'distribution/addons.lock.json') }}
           restore-keys: |
             rose-gecko-${{ runner.os }}-
       - name: Verify and prepare pinned Mozilla source

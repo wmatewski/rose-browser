@@ -34,6 +34,8 @@ pref("network.cookie.cookieBehavior", 5);
 pref("network.cookie.cookieBehavior.pbmode", 5);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+pref("extensions.update.enabled", true);
+pref("extensions.update.autoUpdateDefault", true);
 pref("sidebar.revamp", true);
 pref("sidebar.verticalTabs", true);
 pref("browser.tabs.groups.enabled", true);

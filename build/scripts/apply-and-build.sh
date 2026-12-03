@@ -17,6 +17,8 @@ for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(s
       applied="$(grep -Fq '"app/profile/rose.js"' "$SOURCE/browser/moz.build" && echo yes || echo no)" ;;
     0002-rose-application-identity.patch)
       applied="$(grep -Fq 'Rose Browser Project' "$SOURCE/browser/moz.configure" && echo yes || echo no)" ;;
+    0003-bundle-signed-ublock-origin.patch)
+      applied="$(grep -Fq 'uBlock0@raymondhill.net.xpi' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
     *) echo "No idempotency check defined for $patch_file" >&2; exit 2 ;;
   esac
   if [[ "$applied" != yes ]]; then
@@ -24,6 +26,7 @@ for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(s
     patch -p1 -d "$SOURCE" < "$ROOT/upstream/patches/$patch_file"
   fi
 done
+"$ROOT/build/scripts/fetch-addon.sh"
 python3 - "$SOURCE/browser/moz.configure" "$SOURCE/browser/branding/rose/configure.sh" "$CHANNEL" <<'PY_CHANNEL'
 from pathlib import Path
 import sys
