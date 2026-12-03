@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, Github,
+  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, CodeXml,
   LockKeyhole, Menu, Moon, Shield, Sun, X,
 } from "lucide-react";
 
@@ -68,7 +68,7 @@ function Header() {
     <nav className={open ? "nav nav-open" : "nav"} aria-label="Main navigation">{nav}</nav>
     <div className="header-actions">
       <button className="icon-button theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${light ? "dark" : "light"} theme`}>{light ? <Moon /> : <Sun />}</button>
-      <a className="button button-small button-outline github-link" href="https://github.com/wmatewski/rose-browser"><Github size={16}/> <span>GitHub</span><ArrowUpRight size={14}/></a>
+      <a className="button button-small button-outline github-link" href="https://github.com/wmatewski/rose-browser"><CodeXml size={16}/> <span>GitHub</span><ArrowUpRight size={14}/></a>
       <button className="icon-button menu-toggle" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"}>{open ? <X/> : <Menu/>}</button>
     </div>
   </div></header>;
@@ -114,7 +114,7 @@ function DownloadPanel({ compact = false }: { compact?: boolean }) {
 function Home() {
   return <>
     <section className="hero wrap" data-enter>
-      <div className="hero-copy"><p className="eyebrow"><span/>A Gecko browser for Linux</p><h1>Your browser.<br/><em>Not their</em> business.</h1><p className="hero-lede">A minimal, privacy-first browser built on Gecko. No AI. No unnecessary features. Just the web, on your terms.</p><div className="hero-actions"><a className="button button-primary" href="/download">Explore the download <ArrowDown size={16}/></a><a className="button button-outline" href="https://github.com/wmatewski/rose-browser"><Github size={16}/> View the source <ArrowUpRight size={14}/></a></div><div className="hero-status"><span className="status-indicator"/>Development in progress <span className="status-separator">/</span> Linux x86_64</div></div>
+      <div className="hero-copy"><p className="eyebrow"><span/>A Gecko browser for Linux</p><h1>Your browser.<br/><em>Not their</em> business.</h1><p className="hero-lede">A minimal, privacy-first browser built on Gecko. No AI. No unnecessary features. Just the web, on your terms.</p><div className="hero-actions"><a className="button button-primary" href="/download">Explore the download <ArrowDown size={16}/></a><a className="button button-outline" href="https://github.com/wmatewski/rose-browser"><CodeXml size={16}/> View the source <ArrowUpRight size={14}/></a></div><div className="hero-status"><span className="status-indicator"/>Development in progress <span className="status-separator">/</span> Linux x86_64</div></div>
       <BrowserConcept />
     </section>
     <section className="manifesto section-line"><div className="wrap manifesto-grid"><div className="section-index">01 <span>·</span> PRINCIPLES</div><h2>A browser should<br/>stay out of the way.</h2><p>Rose is being built around a quieter idea of browsing: fewer distractions, clear choices, and privacy controls that stay in your hands.</p></div></section>
@@ -124,7 +124,7 @@ function Home() {
     <section className="section-line"><div className="wrap feature-row"><div><div className="section-index">05 <span>·</span> BUILT-IN BLOCKING</div><h2>uBlock Origin,<br/>ready from the start.</h2></div><div><p className="section-copy">The plan is to ship the full signed uBlock Origin extension, with its normal controls and filter updates. Integration is not reported as complete until a real browser build verifies it.</p><a className="text-link" href="/features">See what is in development <ArrowRight size={16}/></a></div><div className="ublock-mark"><span>u</span><span>BLOCK<br/><small>ORIGIN</small></span></div></div></section>
     <section className="appearance-section wrap"><div className="section-index">06 <span>·</span> MADE TO FEEL YOURS</div><div className="appearance-row"><h2>Quiet in every<br/>detail.</h2><p>Rose is being designed for a clean, compact interface with light and dark themes, adaptable tabs and thoughtful controls for the parts you use every day.</p><div className="theme-swatches"><div className="swatch light-swatch"><i/><i/><i/><span>Light</span></div><div className="swatch dark-swatch"><i/><i/><i/><span>Dark</span></div></div></div><a className="text-link" href="/features">Explore interface goals <ArrowRight size={16}/></a></section>
     <section className="download-section section-line" id="download"><div className="wrap download-layout"><div><div className="section-index">07 <span>·</span> LINUX FIRST</div><h2>Choose your<br/>way in.</h2><p className="section-copy">CachyOS, Arch Linux, Debian, Ubuntu and Fedora are the priority systems. Download options will appear when signed packages are ready.</p><p className="integrity-note"><LockKeyhole size={14}/> Checksums, signatures and build provenance are release requirements.</p></div><DownloadPanel/></div></section>
-    <section className="closing-section wrap"><div><div className="section-index">OPEN SOURCE · EARLY DEVELOPMENT</div><h2>Less browser.<br/><em>More freedom.</em></h2></div><div className="closing-links"><a className="button button-primary" href="https://github.com/wmatewski/rose-browser"><Github size={16}/> Follow the source</a><a className="text-link" href="/roadmap">View the roadmap <ArrowRight size={16}/></a></div></section>
+    <section className="closing-section wrap"><div><div className="section-index">OPEN SOURCE · EARLY DEVELOPMENT</div><h2>Less browser.<br/><em>More freedom.</em></h2></div><div className="closing-links"><a className="button button-primary" href="https://github.com/wmatewski/rose-browser"><CodeXml size={16}/> Follow the source</a><a className="text-link" href="/roadmap">View the roadmap <ArrowRight size={16}/></a></div></section>
   </>;
 }
 

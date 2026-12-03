@@ -192,7 +192,7 @@ EOF_REPO
       sudo pacman-key --lsign-key "$REPO_KEY_FINGERPRINT"
     fi
     if ! grep -Fq "[$REPO_NAME]" /etc/pacman.conf; then
-      printf '\n[%s]\nServer = %s/$arch\nSigLevel = Required DatabaseRequired\n' "$REPO_NAME" "$REPO_URL" | sudo tee -a /etc/pacman.conf >/dev/null
+      printf "\n[%s]\nServer = %s/\$arch\nSigLevel = Required DatabaseRequired\n" "$REPO_NAME" "$REPO_URL" | sudo tee -a /etc/pacman.conf >/dev/null
     fi
     sudo pacman -Syu --needed "$PACKAGE"
     ;;

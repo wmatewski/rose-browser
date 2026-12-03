@@ -22,7 +22,11 @@ PY
 }
 
 if command -v rustc >/dev/null 2>&1 && version_ok "$(rustc --version)"; then
-  return 0 2>/dev/null || exit 0
+  if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    exit 0
+  else
+    return 0
+  fi
 fi
 
 RUST_ROOT="${ROSE_RUST_ROOT:-$ROOT/.cache/rust}"
