@@ -9,12 +9,35 @@ python3 "$ROOT/build/scripts/validate-source-lock.py"
 mkdir -p "$SOURCE/browser/branding/rose"
 cp -a "$ROOT/browser/branding/rose/." "$SOURCE/browser/branding/rose/"
 cp "$ROOT/browser/preferences/rose.js" "$SOURCE/browser/app/profile/rose.js"
-for patch in $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["patches"]))' "$LOCK"); do
-  if ! grep -Fq '"app/profile/rose.js"' "$SOURCE/browser/moz.build"; then
-    patch --dry-run -p1 -d "$SOURCE" < "$ROOT/upstream/patches/$patch"
-    patch -p1 -d "$SOURCE" < "$ROOT/upstream/patches/$patch"
+CHANNEL="${ROSE_CHANNEL:-development}"
+case "$CHANNEL" in development|stable) ;; *) echo "Unsupported release channel: $CHANNEL" >&2; exit 2 ;; esac
+for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1]))["patches"]))' "$LOCK"); do
+  case "$patch_file" in
+    0001-add-rose-preferences.patch)
+      applied="$(grep -Fq '"app/profile/rose.js"' "$SOURCE/browser/moz.build" && echo yes || echo no)" ;;
+    0002-rose-application-identity.patch)
+      applied="$(grep -Fq 'Rose Browser Project' "$SOURCE/browser/moz.configure" && echo yes || echo no)" ;;
+    *) echo "No idempotency check defined for $patch_file" >&2; exit 2 ;;
+  esac
+  if [[ "$applied" != yes ]]; then
+    patch --dry-run -p1 -d "$SOURCE" < "$ROOT/upstream/patches/$patch_file"
+    patch -p1 -d "$SOURCE" < "$ROOT/upstream/patches/$patch_file"
   fi
 done
+python3 - "$SOURCE/browser/moz.configure" "$SOURCE/browser/branding/rose/configure.sh" "$CHANNEL" <<'PY_CHANNEL'
+from pathlib import Path
+import sys
+configure=Path(sys.argv[1]); branding=Path(sys.argv[2]); channel=sys.argv[3]
+dev_profile='rose-browser-development'; stable_profile='rose-browser-stable'
+dev_id='{6db792c5-275b-4e31-b0bc-4f1669e82241}'; stable_id='{ce01a66b-8076-4d61-9a9d-c509ed8cb8e4}'
+profile, app_id = (stable_profile, stable_id) if channel == 'stable' else (dev_profile, dev_id)
+s=configure.read_text().replace(dev_profile, profile).replace(stable_profile, profile).replace(dev_id, app_id).replace(stable_id, app_id)
+configure.write_text(s)
+s=branding.read_text().replace(dev_profile, profile).replace(stable_profile, profile)
+branding.write_text(s)
+PY_CHANNEL
+mkdir -p "$SOURCE/browser/app/profile/chrome"
+cp "$ROOT/browser/branding/rose/profile/chrome/userChrome.css" "$SOURCE/browser/app/profile/chrome/userChrome.css"
 cp "$ROOT/build/mozconfig" "$SOURCE/mozconfig"
 export MOZBUILD_STATE_PATH="${MOZBUILD_STATE_PATH:-$ROOT/.cache/mozbuild}"
 export SCCACHE_DIR="${SCCACHE_DIR:-$ROOT/.cache/sccache}"
