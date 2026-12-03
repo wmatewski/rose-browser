@@ -4,7 +4,7 @@
 
 Rose Browser is an in-progress Linux browser project based on Mozilla Firefox ESR, Gecko and SpiderMonkey. It is intended to prioritize privacy, security, a focused native browser interface and low resource use.
 
-> **Status: early development. No usable Rose Browser build or release is published yet.** The repository currently tracks a pinned upstream source release and the work required to build and validate a rebranded browser. Do not install artifacts that are not published as verified releases by this project.
+> **Status: early development. No usable Rose Browser build or release is published yet.** The public project site and installer are live, but the installer refuses to make system changes while no verified channel is available. The repository currently tracks a pinned upstream source release and the work required to build and validate the browser. Do not install artifacts that are not published as verified releases by this project.
 
 ## Goals
 
@@ -18,11 +18,13 @@ Rose Browser is an in-progress Linux browser project based on Mozilla Firefox ES
 
 The Firefox ESR source version and expected SHA-512 are pinned in [`upstream/source.lock`](upstream/source.lock). The source is downloaded from Mozilla and verified against Mozilla's signed checksum manifest before extraction. See [Building](docs/building.md) for the current prerequisites and procedure.
 
-A complete Firefox build needs a supported Linux build environment, significant RAM, disk space and time. This repository does not claim that a build or a Development release is complete until the browser has been built, run, packaged and tested on the target systems.
+A complete Firefox build needs a supported Linux build environment, significant RAM, disk space and time. This repository does not claim that a build or a Development release is complete until the browser has been built, run, packaged and tested on the target systems. See [package versioning](docs/package-versioning.md) for the APT, DNF and Pacman version mapping.
 
 ## Installation
 
-There is no public Development or Stable release yet. Do not configure package repositories until a signed, verified release is available. The installer will be published at <https://browser.wojticore.eu/install.sh> after its release checks pass.
+There is no public Development or Stable release yet. Do not configure package repositories until a signed, verified release is available. The installer is at <https://browser.wojticore.eu/install.sh>; it fails closed while release metadata marks both channels unavailable. The project site is <https://browser.wojticore.eu>.
+
+See [Cloudflare deployment status](docs/cloudflare-deploy.md) for the Worker and the GitHub secret needed to enable automatic site deployments.
 
 ## Security and privacy
 

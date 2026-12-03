@@ -17,3 +17,5 @@ landingpage/public/install.sh
 landingpage/public/releases.json
 landingpage/tsconfig.tsbuildinfo
 landingpage/.wrangler/
+__pycache__/
+*.py[cod]

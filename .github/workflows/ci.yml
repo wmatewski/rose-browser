@@ -16,6 +16,7 @@ jobs:
       browser: ${{ steps.filter.outputs.browser }}
       website: ${{ steps.filter.outputs.website }}
       installer: ${{ steps.filter.outputs.installer }}
+      packaging: ${{ steps.filter.outputs.packaging }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +35,7 @@ jobs:
           echo "browser=$(has '^(browser/|upstream/|build/|moz\.build$|\.mozconfig$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "website=$(has '^(landingpage/|installer/|build/worker/)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "installer=$(has '^(installer/|distribution/)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "packaging=$(has '^(packaging/|tests/test_versioning.py)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
   source-integrity:
     runs-on: ubuntu-24.04
     steps:
@@ -76,9 +78,17 @@ jobs:
           cache-dependency-path: landingpage/package-lock.json
       - run: npm ci
       - run: npm run build
+  packaging:
+    needs: changes
+    if: needs.changes.outputs.packaging == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate native package versions
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
   required-check:
     if: always()
-    needs: [source-integrity, browser-build, installer, website]
+    needs: [source-integrity, browser-build, installer, packaging, website]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all executed jobs to pass
