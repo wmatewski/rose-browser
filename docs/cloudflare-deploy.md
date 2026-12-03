@@ -6,11 +6,11 @@ Production deployment is handled by `.github/workflows/landing-deploy.yml` on ch
 
 ## GitHub secret
 
-The workflow requires the repository secret `CLOUDFLARE_API_TOKEN`. Create a dedicated Cloudflare API token scoped to the `Wojticore Group` account with only **Workers Scripts:Edit** permission. Do not reuse tokens for other Workers or save a Wrangler OAuth credential in GitHub. The account ID is a non-secret workflow setting.
+The workflow requires the repository secret `CLOUDFLARE_API_TOKEN`. Create a dedicated Cloudflare API token scoped to the `Wojticore Group` account with only **Workers Scripts:Edit** permission, then add it under the repository's Actions secrets. Do not reuse tokens for other Workers or save a Wrangler OAuth credential in GitHub. The account ID is a non-secret workflow setting.
 
-Until the secret exists, the workflow fails at its explicit credential check and does not attempt a deployment. The already published Worker remains available. A secret cannot be created through the current Cloudflare app connection because it lacks API-token-management scope.
+Until the secret exists, the workflow builds the site, reports a warning and skips deployment. The already published Worker remains available. The repository currently has no Actions secrets. The Cloudflare API rejected token administration because this session lacks the `Account API Tokens:Write` scope, so an account owner must create the narrowly scoped token and save it as `CLOUDFLARE_API_TOKEN`.
 
-The repository connection exists in Cloudflare, but a Workers Builds trigger needs its own build token and `Workers CI Write` access. The current connection cannot create a new narrowly scoped build token. The filtered GitHub Actions workflow is therefore the single automatic deployment mechanism; do not also add a Workers Builds trigger for this repository.
+The filtered GitHub Actions workflow is the single automatic deployment mechanism; do not also add a Workers Builds trigger for this repository. Local manual deployments can use the existing Wrangler login, but its OAuth credentials must not be copied to GitHub.
 
 ## Verify
 
