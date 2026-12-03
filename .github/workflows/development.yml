@@ -10,7 +10,6 @@ on:
         default: false
         required: false
 permissions:
-  actions: write
   contents: read
 concurrency:
   group: development-${{ github.ref }}
