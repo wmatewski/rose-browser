@@ -1,0 +1,56 @@
+name: Landing page deployment
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "landingpage/**"
+      - "installer/install.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rose-browser-landing-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: landingpage/package-lock.json
+      - name: Check for the dedicated Cloudflare deploy token
+        id: credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [[ -n "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Install website dependencies
+        working-directory: landingpage
+        run: npm ci
+      - name: Build static assets
+        working-directory: landingpage
+        run: npm run build
+      - name: Deploy Worker and static assets
+        if: steps.credentials.outputs.available == 'true'
+        working-directory: landingpage
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 85ad90c42bc22666b26e2868605f4e49
+        run: npm run deploy
+      - name: Report deployment credential requirement
+        if: steps.credentials.outputs.available != 'true'
+        run: |
+          echo "::warning::The site build passed, but Cloudflare deployment was skipped because CLOUDFLARE_API_TOKEN is not configured. Create a dedicated token with Workers Scripts:Edit limited to this account and add it as a repository secret."
+          echo "Website build passed; deployment was skipped because CLOUDFLARE_API_TOKEN is missing." >> "$GITHUB_STEP_SUMMARY"
