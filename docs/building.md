@@ -10,12 +10,15 @@ A complete source build has not yet been validated. The upstream pin is Firefox 
 
 ## Build
 
-After prerequisites are available:
+Run from the repository root:
 
 ```sh
 ./build/scripts/fetch-upstream.sh
-cd .cache/upstream/firefox-153.8.0
-../../../../build/scripts/apply-and-build.sh
+./build/scripts/apply-and-build.sh
 ```
+
+The build script uses Mozilla Mach, downloads Mozilla's pinned compiler tools, installs the Rust version required by the pinned Firefox source into `.cache/rust` when the exact version is unavailable, configures sccache, and builds/package the browser. `MOZBUILD_STATE_PATH` can point at a persistent cache directory. It does not install system packages.
+
+Set `ROSE_BOOTSTRAP=0` only when the Mozilla compiler tools are already present in `MOZBUILD_STATE_PATH`. Set `ROSE_BUILD_JOBS` to control parallelism; lower values reduce peak memory use. Generated source, toolchains and build output remain under `.cache/`.
 
 A successful `mach build` alone is not a Rose Browser release. Release acceptance also requires runtime, privacy, package, signature and GUI-session testing. See [release validation](release-validation.md).

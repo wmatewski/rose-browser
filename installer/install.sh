@@ -40,7 +40,7 @@ usage() {
 Rose Browser Linux installer
 
 Usage: install.sh [options]
-  --system arch|debian|fedora  Select a supported package family
+  --system cachyos|arch|debian|ubuntu|fedora  Select a supported package family
   --channel stable|development Select the release channel
   --yes                        Skip interactive selection/confirmation
   --dry-run                    Show the plan without changing the system
@@ -56,7 +56,7 @@ HELP
 
 while (($#)); do
   case "$1" in
-    --system) (($# >= 2)) || { error '--system requires arch, debian or fedora'; exit 2; }; SYSTEM="$2"; shift 2 ;;
+    --system) (($# >= 2)) || { error '--system requires cachyos, arch, debian, ubuntu or fedora'; exit 2; }; SYSTEM="$2"; shift 2 ;;
     --channel) (($# >= 2)) || { error '--channel requires stable or development'; exit 2; }; CHANNEL="$2"; shift 2 ;;
     --yes) ASSUME_YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
@@ -94,11 +94,12 @@ ask() {
 }
 
 if [[ -z "$SYSTEM" ]]; then
-  SYSTEM="$(detect_system)" || { error 'unsupported or unknown Linux distribution; use --system arch, --system debian or --system fedora'; exit 2; }
+  SYSTEM="$(detect_system)" || { error 'unsupported or unknown Linux distribution; use --system cachyos, arch, debian, ubuntu or fedora'; exit 2; }
   [[ "$ASSUME_YES" -eq 0 ]] || { error '--yes requires explicit --system and --channel options'; exit 2; }
   answer="$(ask "Detected package family '$SYSTEM'. Continue? [y/N]" --system)" || exit $?
   [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || { info 'Installation cancelled.'; exit 0; }
 fi
+case "$SYSTEM" in cachyos) SYSTEM=arch ;; ubuntu) SYSTEM=debian ;; esac
 case "$SYSTEM" in arch|debian|fedora) ;; *) error "unsupported system family: $SYSTEM"; exit 2 ;; esac
 if [[ -z "$CHANNEL" ]]; then
   [[ "$ASSUME_YES" -eq 0 ]] || { error '--yes requires an explicit --channel'; exit 2; }
@@ -136,6 +137,7 @@ PY
 REPO_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["url"])' "$TEMP_DIR/repository.json")"
 KEY_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["keyUrl"])' "$TEMP_DIR/repository.json")"
 REPO_KEY_FINGERPRINT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["keyFingerprint"])' "$TEMP_DIR/repository.json")"
+REPO_SUITE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("suite", sys.argv[2]))' "$TEMP_DIR/repository.json" "$CHANNEL")"
 [[ "$REPO_KEY_FINGERPRINT" == "$TRUSTED_RELEASE_KEY_FINGERPRINT" ]] || { error 'release key fingerprint does not match the installer pin'; exit 1; }
 curl --fail --silent --show-error --location --retry 2 "$KEY_URL" -o "$TEMP_DIR/rose-release-key.asc"
 ACTUAL_FINGERPRINT="$(gpg --batch --with-colons --show-keys "$TEMP_DIR/rose-release-key.asc" 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
@@ -161,7 +163,7 @@ case "$SYSTEM" in
     sudo install -D -m 0644 /dev/stdin /etc/apt/sources.list.d/rose-browser.sources <<EOF_REPO
 Types: deb
 URIs: $REPO_URL
-Suites: stable
+Suites: $REPO_SUITE
 Components: main
 Signed-By: /usr/share/keyrings/rose-browser.gpg
 EOF_REPO
