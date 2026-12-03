@@ -40,6 +40,19 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Validate source lock and patch series
         run: python3 build/scripts/validate-source-lock.py
+  browser-build:
+    needs: changes
+    if: needs.changes.outputs.browser == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Report runner capacity
+        run: free -h; df -h; nproc
+      - name: Fetch and verify pinned upstream
+        run: ./build/scripts/fetch-upstream.sh
+      - name: Build browser
+        run: ./build/scripts/apply-and-build.sh
   installer:
     needs: changes
     if: needs.changes.outputs.installer == 'true' || github.event_name == 'workflow_dispatch'
@@ -65,7 +78,7 @@ jobs:
       - run: npm run build
   required-check:
     if: always()
-    needs: [source-integrity, installer, website]
+    needs: [source-integrity, browser-build, installer, website]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all executed jobs to pass
