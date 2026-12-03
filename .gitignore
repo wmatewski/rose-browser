@@ -16,3 +16,4 @@ landingpage/dist/
 landingpage/public/install.sh
 landingpage/public/releases.json
 landingpage/tsconfig.tsbuildinfo
+landingpage/.wrangler/

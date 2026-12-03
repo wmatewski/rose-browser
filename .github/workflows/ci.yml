@@ -42,7 +42,7 @@ jobs:
         run: python3 build/scripts/validate-source-lock.py
   browser-build:
     needs: changes
-    if: needs.changes.outputs.browser == 'true' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'pull_request' && needs.changes.outputs.browser == 'true') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:

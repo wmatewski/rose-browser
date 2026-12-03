@@ -10,6 +10,7 @@ on:
         default: false
         required: false
 permissions:
+  actions: write
   contents: read
 concurrency:
   group: development-${{ github.ref }}
@@ -42,6 +43,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Report runner capacity before building
         run: free -h; df -h; nproc
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'build/mozconfig') }}
+          restore-keys: |
+            rose-gecko-${{ runner.os }}-
       - name: Verify and prepare pinned Mozilla source
         run: ./build/scripts/fetch-upstream.sh
       - name: Build Rose Browser
