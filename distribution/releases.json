@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": null,
+  "architecture": "x86_64",
+  "channels": {
+    "development": {"available": false, "version": null, "firefoxESR": null, "publishedAt": null, "packages": {}, "checksums": {}, "signatures": {}, "sbom": null, "provenance": null, "repositories": {}},
+    "stable": {"available": false, "version": null, "firefoxESR": null, "publishedAt": null, "packages": {}, "checksums": {}, "signatures": {}, "sbom": null, "provenance": null, "repositories": {}}
+  }
+}

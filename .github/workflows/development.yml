@@ -1,0 +1,29 @@
+name: Development build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild the pinned ESR source instead of reusing a verified artifact
+        type: boolean
+        default: false
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: development-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.commits.*.modified, ','), 'browser/') || contains(join(github.event.commits.*.modified, ','), 'upstream/') || contains(join(github.event.commits.*.modified, ','), 'build/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Report runner capacity before building
+        run: free -h; df -h; nproc
+      - name: Verify and prepare pinned Mozilla source
+        run: ./build/scripts/fetch-upstream.sh
+      - name: Build Rose Browser
+        run: ./build/scripts/apply-and-build.sh

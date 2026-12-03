@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a reproducible Rose Browser issue
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include private browsing data, credentials, or security vulnerabilities. Use private vulnerability reporting for security issues."
+  - type: input
+    id: version
+    attributes:
+      label: Rose Browser version
+      placeholder: Not yet released / exact version
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution and version
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Desktop/session
+      options: [KDE Plasma Wayland, KDE Plasma X11, GNOME Wayland, GNOME X11, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

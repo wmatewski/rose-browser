@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Rose Browser Development
+GenericName=Web Browser
+Comment=Privacy-focused Gecko browser (Development)
+Exec=rose-browser-dev %u
+Icon=rose-browser-dev
+Terminal=false
+StartupNotify=true
+StartupWMClass=rose-browser-dev
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;application/xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;

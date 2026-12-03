@@ -1,0 +1,1 @@
+{"name":"Rose Browser","short_name":"Rose","description":"A focused privacy browser for Linux, in development.","start_url":"/","display":"standalone","background_color":"#171518","theme_color":"#171518","icons":[{"src":"/rose-mark.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}

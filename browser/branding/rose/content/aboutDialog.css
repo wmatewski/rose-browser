@@ -1,0 +1,3 @@
+#leftBox { background: #171518 !important; }
+#rightBox { color: #eee8ea !important; }
+#aboutDialog { --in-content-page-background: #171518; --in-content-page-color: #eee8ea; --in-content-accent-color: #c4516b; }

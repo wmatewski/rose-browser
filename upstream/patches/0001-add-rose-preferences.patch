@@ -1,0 +1,9 @@
+diff --git a/browser/moz.build b/browser/moz.build
+--- a/browser/moz.build
++++ b/browser/moz.build
+@@ -53,6 +53,7 @@ if CONFIG["MOZ_ARTIFACT_BUILDS"]:
+ JS_PREFERENCE_PP_FILES += [
+     "app/profile/firefox.js",
++    "app/profile/rose.js",
+ ]
+ FINAL_TARGET_FILES.defaults += ["app/permissions"]

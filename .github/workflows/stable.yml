@@ -1,0 +1,33 @@
+name: Stable release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v* release tag to validate and publish
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+jobs:
+  release-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Require authorized owner or administrator
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if [[ "$ACTOR" == "wmatewski" ]]; then exit 0; fi
+          permission="$(gh api "repos/$REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)"
+          [[ "$permission" == admin ]] || { echo "Stable release requires owner/admin (actor permission: $permission)"; exit 1; }
+      - name: Refuse publication until signed release pipeline is configured
+        run: |
+          echo "Stable publication is gated until build, signature, SBOM, provenance and package-repository publication are validated." >&2
+          exit 1

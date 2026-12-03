@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "product": "Firefox ESR",
+  "version": "153.8.0esr",
+  "source_commit": "7a005ddca7c1e2b14706aca399520a822055164a",
+  "source_tag": "FIREFOX_153_8_0esr_RELEASE",
+  "source_archive": "https://archive.mozilla.org/pub/firefox/releases/153.8.0esr/source/firefox-153.8.0esr.source.tar.xz",
+  "sha512_manifest": "https://archive.mozilla.org/pub/firefox/releases/153.8.0esr/SHA512SUMS",
+  "sha512_signature": "https://archive.mozilla.org/pub/firefox/releases/153.8.0esr/SHA512SUMS.asc",
+  "release_key_url": "https://archive.mozilla.org/pub/firefox/releases/153.8.0esr/KEY",
+  "release_key_fingerprint": "827E658608679618CD349F93678E455D76767AA3",
+  "release_primary_fingerprint": "14F26682D0916CDD81E37B6D61B7B526D98F0353",
+  "archive_sha512": "b6991b55e4a0bff7320ac5f3db1330ce63e274a9f77c6e7e623713ec05aca8d7433a9acdf3f6e12aa1b2878cd2d2b81e6fe78100a68a5384a2f327e8de5a02ce",
+  "patches": [
+    "0001-add-rose-preferences.patch"
+  ]
+}

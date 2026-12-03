@@ -1,0 +1,19 @@
+name: Feature request
+description: Propose a focused browser or project improvement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and intended user benefit
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Privacy, security, performance or compatibility tradeoffs

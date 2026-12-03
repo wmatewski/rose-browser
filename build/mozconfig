@@ -1,0 +1,9 @@
+# Mozilla Firefox ESR x86_64 build configuration.
+# Branding path is finalized after verifying the exact ESR branding interface.
+ac_add_options --enable-application=browser
+ac_add_options --disable-debug
+ac_add_options --enable-optimize
+ac_add_options --enable-release
+ac_add_options --enable-strip
+ac_add_options --with-branding=browser/branding/rose
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rose

@@ -1,0 +1,6 @@
+-brand-shorter-name = Rose
+-brand-short-name = Rose Browser
+-brand-shortcut-name = Rose
+-brand-full-name = Rose Browser
+-brand-product-name = Rose Browser
+-vendor-short-name = Rose Browser Project

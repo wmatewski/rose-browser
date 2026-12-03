@@ -1,0 +1,17 @@
+.cache/
+mozbuild/
+obj-*/
+dist/
+landingpage/node_modules/
+landingpage/dist/
+*.xpi
+*.tar.xz
+*.deb
+*.rpm
+*.pkg.tar.zst
+*.sha256
+*.sig
+*.sbom.json
+*.intoto.jsonl
+landingpage/public/install.sh
+landingpage/public/releases.json
