@@ -34,7 +34,7 @@ jobs:
           has() { grep -Eq "$1" <<<"$changed"; }
           echo "browser=$(has '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.build$|\.mozconfig$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "website=$(has '^(landingpage/|installer/|build/worker/)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "installer=$(has '^(installer/|distribution/)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "installer=$(has '^(installer/|distribution/|tests/test_installer\.sh$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "packaging=$(has '^(packaging/|distribution/addons\.lock\.json|tests/test_versioning.py)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
   source-integrity:
     runs-on: ubuntu-24.04
@@ -62,6 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: bash -n installer/install.sh
+      - run: bash tests/test_installer.sh
   website:
     needs: changes
     if: needs.changes.outputs.website == 'true' || github.event_name == 'workflow_dispatch'
