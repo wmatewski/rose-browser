@@ -55,3 +55,32 @@ jobs:
         run: ./build/scripts/fetch-upstream.sh
       - name: Build Rose Browser
         run: ./build/scripts/apply-and-build.sh
+      - name: Collect packaged browser and checksums
+        env:
+          OUT: ${{ runner.temp }}/rose-browser-artifacts
+          SOURCE_DIR: ${{ github.workspace }}/.cache/upstream/firefox-153.8.0
+        run: |
+          set -Eeuo pipefail
+          dist="$SOURCE_DIR/obj-rose/dist"
+          mkdir -p "$OUT"
+          compgen -G "$dist/*.tar.*" >/dev/null || { echo "No browser archive found in $dist" >&2; exit 1; }
+          cp "$dist"/*.tar.* "$OUT/"
+          python3 - "$OUT/build-info.json" <<'PY'
+          import json, pathlib, sys
+          lock = json.loads(pathlib.Path("upstream/source.lock").read_text())
+          data = {
+              "channel": "development",
+              "source_commit": lock["source_commit"],
+              "source_version": lock["version"],
+              "rose_commit": __import__("os").environ["GITHUB_SHA"],
+              "architecture": "x86_64",
+          }
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(data, indent=2) + "\n")
+          PY
+          (cd "$OUT" && sha256sum ./*.tar.* build-info.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: rose-browser-development-${{ github.sha }}
+          path: ${{ runner.temp }}/rose-browser-artifacts
+          if-no-files-found: error
+          retention-days: 1
