@@ -39,7 +39,9 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    # GitHub-hosted runners enforce a hard six-hour job limit; keep the
+    # requested seven-hour workflow timeout for runners that allow it.
+    timeout-minutes: 420
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Report runner capacity before building
@@ -54,14 +56,28 @@ jobs:
           version="0.1.0-dev.$serial"
           echo "ROSE_VERSION=$version" >> "$GITHUB_ENV"
           echo "ROSE_TAG=v$version" >> "$GITHUB_ENV"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: cache-path
+        name: Resolve Gecko object directory for the cache
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
+          echo "object_dir=.cache/upstream/firefox-${version%esr}/obj-rose" >> "$GITHUB_OUTPUT"
+      - id: cache-key
+        name: Resolve Gecko build cache key
+        env:
+          CACHE_KEY: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'upstream/patches/**', 'build/mozconfig', 'build/scripts/**', 'browser/**', 'distribution/addons.lock.json') }}
+        run: echo "key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
+      - name: Restore Gecko build checkpoint
+        id: build-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
+            ${{ steps.cache-path.outputs.object_dir }}
             .cache/mozbuild
             .cache/rust
             .cache/sccache
-          key: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'build/mozconfig', 'distribution/addons.lock.json') }}
+          key: ${{ steps.cache-key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            ${{ steps.cache-key.outputs.key }}-
             rose-gecko-${{ runner.os }}-
       - name: Report resources after restoring build cache
         run: free -h; df -h
@@ -185,3 +201,14 @@ jobs:
           path: ${{ runner.temp }}/rose-browser-artifacts
           if-no-files-found: error
           retention-days: 1
+      - name: Save partial Gecko build for the next run
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ steps.cache-path.outputs.object_dir }}
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: ${{ steps.cache-key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}

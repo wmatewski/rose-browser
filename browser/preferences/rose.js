@@ -1,3 +1,4 @@
+#filter dumbComments emptyLines substitution
 // Rose Browser defaults. Keep security services enabled; see docs/privacy.md.
 pref("toolkit.telemetry.enabled", false);
 pref("toolkit.telemetry.unified", false);
