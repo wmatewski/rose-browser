@@ -19,7 +19,7 @@ Run from the repository root:
 
 The build script uses Mozilla Mach, downloads Mozilla's pinned compiler tools, installs the Rust version required by the pinned Firefox source into `.cache/rust` when the exact version is unavailable, configures sccache, and builds/package the browser. `MOZBUILD_STATE_PATH` can point at a persistent cache directory. It does not install system packages.
 
-Set `ROSE_BOOTSTRAP=0` only when the Mozilla compiler tools are already present in `MOZBUILD_STATE_PATH`. Set `ROSE_BUILD_JOBS` to control parallelism; lower values reduce peak memory use. Generated source, toolchains and build output remain under `.cache/`.
+Set `ROSE_BOOTSTRAP=0` only when the Mozilla compiler tools are already present in `MOZBUILD_STATE_PATH`. Set `ROSE_BUILD_JOBS` to control parallelism; lower values reduce peak memory use. Release builds disable debug symbols to keep Rust linking memory and output size within the hosted runner budget. Generated source, toolchains and build output remain under `.cache/`.
 
 The hosted Development workflow builds with one job on a GitHub Actions runner with 16 GiB RAM and adds 8 GiB temporary swap for Gecko linking. Local compilation can exhaust RAM on workstations with about 8 GiB; use the hosted workflow for the full build instead. It publishes a Development release only after the archive launches headlessly and its checksums are signed.
 

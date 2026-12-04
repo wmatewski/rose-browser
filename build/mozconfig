@@ -2,6 +2,7 @@
 # Branding path is finalized after verifying the exact ESR branding interface.
 ac_add_options --enable-application=browser
 ac_add_options --disable-debug
+ac_add_options --disable-debug-symbols
 ac_add_options --enable-optimize
 ac_add_options --enable-release
 ac_add_options --enable-strip
