@@ -10,7 +10,7 @@ on:
         default: false
         required: false
 permissions:
-  contents: read
+  contents: write
   id-token: write
   attestations: write
 concurrency:
@@ -34,7 +34,7 @@ jobs:
           base="$BEFORE"
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="$(git rev-list --max-count=2 HEAD | tail -n1)"; fi
           changed="$(git diff --name-only "$base" HEAD)"
-          if grep -Eq '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.config$|moz\.build$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
+          if grep -Eq '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.config$|moz\.build$|\.github/workflows/development\.yml$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
   build:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
@@ -44,6 +44,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Report runner capacity before building
         run: free -h; df -h; nproc
+      - name: Add temporary swap for Gecko compilation
+        run: |
+          set -Eeuo pipefail
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h
+      - name: Select unique Development release version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          serial=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT))
+          previous="$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease --limit 100 | python3 -c 'import json,re,sys; tags=json.load(sys.stdin); nums=[int(m.group(1)) for r in tags if r["isPrerelease"] and (m:=re.fullmatch(r"v0\.1\.0-dev\.(\d+)",r["tagName"]))]; print(max(nums,default=0) + 1)')"
+          if (( serial < previous )); then serial="$previous"; fi
+          version="0.1.0-dev.$serial"
+          echo "ROSE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "ROSE_TAG=v$version" >> "$GITHUB_ENV"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -56,6 +74,8 @@ jobs:
       - name: Verify and prepare pinned Mozilla source
         run: ./build/scripts/fetch-upstream.sh
       - name: Build Rose Browser
+        env:
+          ROSE_BUILD_JOBS: 1
         run: ./build/scripts/apply-and-build.sh
       - name: Collect packaged browser and checksums
         env:
@@ -72,6 +92,7 @@ jobs:
           lock = json.loads(pathlib.Path("upstream/source.lock").read_text())
           data = {
               "channel": "development",
+              "version": __import__("os").environ["ROSE_VERSION"],
               "source_commit": lock["source_commit"],
               "source_version": lock["version"],
               "rose_commit": __import__("os").environ["GITHUB_SHA"],
@@ -82,6 +103,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rose-browser-unpacked"
           archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
           tar -xf "$archive" -C "$RUNNER_TEMP/rose-browser-unpacked" --no-same-owner
+          browser_bin="$(find "$RUNNER_TEMP/rose-browser-unpacked" -type f -name firefox -perm -u+x -print -quit)"
+          [[ -n "$browser_bin" ]] || { echo "Firefox executable missing from package" >&2; exit 1; }
+          MOZ_HEADLESS=1 "$browser_bin" --headless --version
+          mkdir -p "$RUNNER_TEMP/rose-smoke-profile"
+          MOZ_HEADLESS=1 "$browser_bin" --headless --no-remote --profile "$RUNNER_TEMP/rose-smoke-profile" --screenshot "$RUNNER_TEMP/rose-smoke.png" about:blank
+          [[ -s "$RUNNER_TEMP/rose-smoke.png" ]] || { echo "Packaged browser did not produce a headless launch screenshot" >&2; exit 1; }
       - name: Generate SPDX SBOM from the packaged browser
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.24.4
         with:
@@ -100,10 +127,54 @@ jobs:
         env:
           OUT: ${{ runner.temp }}/rose-browser-artifacts
           PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          ROSE_RELEASE_SIGNING_KEY_PEM: ${{ secrets.ROSE_RELEASE_SIGNING_KEY_PEM }}
         run: |
           set -Eeuo pipefail
           cp "$PROVENANCE_BUNDLE" "$OUT/rose-browser.provenance.sigstore.json"
           (cd "$OUT" && sha256sum ./*.tar.* build-info.json rose-browser.spdx.json rose-browser.provenance.sigstore.json > SHA256SUMS)
+          printf '%s\n' "$ROSE_RELEASE_SIGNING_KEY_PEM" > "$RUNNER_TEMP/rose-release-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/rose-release-signing-key.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/rose-release-signing-key.pem" -in "$OUT/SHA256SUMS" -out "$OUT/SHA256SUMS.sig"
+          archive_name="$(basename "$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)")"
+          python3 - "$OUT/rose-release-manifest.json" "$archive_name" <<'PY'
+          import json, os, pathlib, sys
+          output, archive = pathlib.Path(sys.argv[1]), sys.argv[2]
+          tag = os.environ["ROSE_TAG"]
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          asset = lambda name: f"{base}/{name}"
+          release = {
+              "schemaVersion": 1,
+              "generatedAt": None,
+              "architecture": "x86_64",
+              "channels": {
+                  "development": {
+                      "available": True,
+                      "version": os.environ["ROSE_VERSION"],
+                      "firefoxESR": json.loads(pathlib.Path("upstream/source.lock").read_text())["version"],
+                      "publishedAt": None,
+                      "packages": {"archive": {"name": archive, "url": asset(archive)}},
+                      "checksums": {"sha256": asset("SHA256SUMS")},
+                      "signatures": {"sha256": asset("SHA256SUMS.sig")},
+                      "sbom": asset("rose-browser.spdx.json"),
+                      "provenance": asset("rose-browser.provenance.sigstore.json"),
+                      "repositories": {},
+                  },
+                  "stable": {"available": False, "version": None},
+              },
+          }
+          output.write_text(json.dumps(release, indent=2) + "\n")
+          PY
+      - name: Publish signed Development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/rose-browser-artifacts
+        run: |
+          gh release create "$ROSE_TAG" "$OUT"/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Rose Browser $ROSE_VERSION" \
+            --prerelease \
+            --notes "Automated Development build for commit $GITHUB_SHA. Verify SHA256SUMS.sig before installation."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rose-browser-development-${{ github.sha }}

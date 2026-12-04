@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, CodeXml,
+  ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml,
   LockKeyhole, Menu, Moon, Shield, Sun, X,
 } from "lucide-react";
 
@@ -9,20 +9,12 @@ type Channel = {
   version: string | null;
   firefoxESR: string | null;
   publishedAt: string | null;
-  packages: Record<string, string>;
+  packages: Record<string, unknown>;
 };
 type ReleaseManifest = {
   architecture: string;
   channels: { development: Channel; stable: Channel };
 };
-
-const systems = [
-  { id: "cachyos", label: "CachyOS", family: "Arch" },
-  { id: "arch", label: "Arch Linux", family: "Arch" },
-  { id: "debian", label: "Debian", family: "Debian" },
-  { id: "ubuntu", label: "Ubuntu", family: "Debian" },
-  { id: "fedora", label: "Fedora", family: "Fedora" },
-];
 
 function useManifest() {
   const [manifest, setManifest] = useState<ReleaseManifest | null>(null);
@@ -86,28 +78,24 @@ function BrowserConcept() {
 
 function DownloadPanel({ compact = false }: { compact?: boolean }) {
   const manifest = useManifest();
-  const [system, setSystem] = useState("cachyos");
   const [channel, setChannel] = useState<"development" | "stable">("development");
   const [copied, setCopied] = useState(false);
-  const selectedSystem = systems.find((item) => item.id === system)!;
   const available = manifest?.channels[channel]?.available ?? false;
-  const args = selectedSystem.family === "Arch" ? "arch" : selectedSystem.family === "Debian" ? "debian" : "fedora";
-  const command = `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --system ${args} --channel ${channel}`;
+  const command = `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel ${channel}`;
   async function copyCommand() {
     await navigator.clipboard.writeText(command);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   }
   return <div className={`download-panel${compact ? " download-panel-compact" : ""}`}>
-    <div className="field-label"><label htmlFor="system">Linux distribution</label><span>{manifest?.architecture ?? "x86_64"}</span></div>
-    <div className="select-wrap"><select id="system" value={system} onChange={(event) => setSystem(event.target.value)}>{systems.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select><ChevronDown size={16}/></div>
+    <div className="field-label"><span>Linux x86_64</span><span>Installs for this user</span></div>
     <div className="field-label channel-label"><span>Release channel</span><a href="/releases">About channels <ArrowUpRight size={13}/></a></div>
     <div className="channel-options">
       {(["development", "stable"] as const).map((value) => <button key={value} className={channel === value ? "channel-option selected" : "channel-option"} onClick={() => setChannel(value)} aria-pressed={channel === value}><span className="radio"/><span>{value === "development" ? "Development" : "Stable"}</span><small>{manifest?.channels[value]?.version ?? "Not released"}</small></button>)}
     </div>
     {available ? <div className="command-row"><code>{command}</code><button className="icon-button copy-button" onClick={copyCommand} aria-label="Copy installation command">{copied ? <Check/> : <BookOpen/>}</button></div> : <div className="availability-note"><span className="status-indicator"/>No verified {channel} build is published yet.</div>}
     {available && <button className="button button-primary command-copy" onClick={copyCommand}>{copied ? <Check/> : <BookOpen/>}{copied ? "Copied" : "Copy install command"}</button>}
-    <p className="small-note">Packages will be offered after installation, update and signature checks pass.</p>
+    <p className="small-note">The installer verifies the signed release checksums and keeps the browser in your user account.</p>
   </div>;
 }
 
@@ -123,7 +111,7 @@ function Home() {
     <section className="focus-section wrap"><div className="section-index">04 <span>·</span> FOCUSED BY DEFAULT</div><div className="focus-row"><h2>No AI.<br/>No sponsored content.</h2><p>The product scope excludes generative AI, ads, sponsored suggestions and unnecessary marketing integrations. Each default will be verified against the built browser before release.</p></div><div className="focus-meta"><span>BASE</span><strong>Firefox ESR</strong><span>RENDERING</span><strong>Gecko</strong><span>FIRST PLATFORM</span><strong>Linux x86_64</strong></div></section>
     <section className="section-line"><div className="wrap feature-row"><div><div className="section-index">05 <span>·</span> BUILT-IN BLOCKING</div><h2>uBlock Origin,<br/>ready from the start.</h2></div><div><p className="section-copy">The plan is to ship the full signed uBlock Origin extension, with its normal controls and filter updates. Integration is not reported as complete until a real browser build verifies it.</p><a className="text-link" href="/features">See what is in development <ArrowRight size={16}/></a></div><div className="ublock-mark"><span>u</span><span>BLOCK<br/><small>ORIGIN</small></span></div></div></section>
     <section className="appearance-section wrap"><div className="section-index">06 <span>·</span> MADE TO FEEL YOURS</div><div className="appearance-row"><h2>Quiet in every<br/>detail.</h2><p>Rose is being designed for a clean, compact interface with light and dark themes, adaptable tabs and thoughtful controls for the parts you use every day.</p><div className="theme-swatches"><div className="swatch light-swatch"><i/><i/><i/><span>Light</span></div><div className="swatch dark-swatch"><i/><i/><i/><span>Dark</span></div></div></div><a className="text-link" href="/features">Explore interface goals <ArrowRight size={16}/></a></section>
-    <section className="download-section section-line" id="download"><div className="wrap download-layout"><div><div className="section-index">07 <span>·</span> LINUX FIRST</div><h2>Choose your<br/>way in.</h2><p className="section-copy">CachyOS, Arch Linux, Debian, Ubuntu and Fedora are the priority systems. Download options will appear when signed packages are ready.</p><p className="integrity-note"><LockKeyhole size={14}/> Checksums, signatures and build provenance are release requirements.</p></div><DownloadPanel/></div></section>
+    <section className="download-section section-line" id="download"><div className="wrap download-layout"><div><div className="section-index">07 <span>·</span> LINUX FIRST</div><h2>Choose your<br/>way in.</h2><p className="section-copy">A signed Development build will install into your Linux user account. Native packages for CachyOS, Arch Linux, Debian, Ubuntu and Fedora will follow after validation.</p><p className="integrity-note"><LockKeyhole size={14}/> Checksums, signatures and build provenance are release requirements.</p></div><DownloadPanel/></div></section>
     <section className="closing-section wrap"><div><div className="section-index">OPEN SOURCE · EARLY DEVELOPMENT</div><h2>Less browser.<br/><em>More freedom.</em></h2></div><div className="closing-links"><a className="button button-primary" href="https://github.com/wmatewski/rose-browser"><CodeXml size={16}/> Follow the source</a><a className="text-link" href="/roadmap">View the roadmap <ArrowRight size={16}/></a></div></section>
   </>;
 }
@@ -135,7 +123,7 @@ const pages: Record<string, { title: string; lead: string; parts: [string, strin
   "/features/privacy": { title: "Privacy", lead: "Privacy controls and compatibility profiles for Rose Browser.", parts: [["Profiles", "Standard, Strict and Maximum will be implemented using existing Gecko protections."],["Site controls", "Manage permissions and exceptions without changing unrelated browser settings."]] },
   "/releases": { title: "No release is available yet.", lead: "Stable and Development downloads will appear here only after their packages and repository metadata have passed verification.", parts: [["Development", "The first target is 0.1.0-dev.1, with monotonic package versions across APT, DNF and Pacman."],["Stable", "Stable releases require an authorized owner or administrator and a reviewed version tag."],["Release evidence", "Each release will include checksums, signatures, SBOM and artifact provenance."]] },
   "/docs": { title: "Project documentation", lead: "The documentation tracks the current implementation and its known limits.", parts: [["Installation", "No verified package or repository is published yet."],["Building", "See the pinned ESR source and local build prerequisites.",],["Contributing", "Changes use pull requests, owner review and passing checks."],["Verification", "Release validation includes real installs and launch tests across supported distributions and display sessions."]] },
-  "/docs/installation": { title: "Installation", lead: "There are no installable Rose Browser packages yet.", parts: [["Before installing", "Do not add package repositories until signed metadata and packages are published."],["Supported systems", "CachyOS, Arch Linux, Debian, Ubuntu and Fedora are the priority targets."]] },
+  "/docs/installation": { title: "Installation", lead: "A signed Development archive will install into your user account. Native packages are not published yet.", parts: [["User installation", "The installer verifies the signed checksums and installs the browser under your home directory without root access."],["Native packages", "CachyOS, Arch Linux, Debian, Ubuntu and Fedora are the priority targets for future system packages."]] },
   "/docs/installation/arch": { title: "CachyOS and Arch Linux", lead: "Pacman packages and signed repositories are planned. No repository is available yet.", parts: [["CachyOS", "CachyOS is a priority system. Installation and launch must be tested on a real CachyOS desktop."],["Arch Linux", "The installer will avoid partial upgrades and will ask before running a full system update when required."]] },
   "/docs/installation/debian": { title: "Debian and Ubuntu", lead: "APT packages and signed repositories are planned. No repository is available yet.", parts: [["Package verification", "APT repository metadata and packages will use signature verification."],["Installation", "The installer will use native apt and preserve user profiles during upgrades."]] },
   "/docs/installation/fedora": { title: "Fedora", lead: "RPM packages and DNF repositories are planned. No repository is available yet.", parts: [["Package verification", "DNF will verify repository metadata and RPM signatures."],["Desktop integration", "GNOME, KDE Plasma, Wayland and X11 launch behavior will be tested explicitly."]] },
@@ -152,7 +140,7 @@ function ContentPage({ path }: { path: string }) {
 }
 
 function DownloadPage() {
-  return <section className="content-page wrap download-page"><div className="section-index">ROSE BROWSER <span>·</span> DOWNLOAD</div><h1>Packages when<br/>they’re ready.</h1><p className="content-lede">No verified Development or Stable build is published yet. Choose your Linux system to see its current status.</p><DownloadPanel/><p className="integrity-note"><LockKeyhole size={14}/> Manual verification instructions and direct package links will be available with the first signed release.</p></section>;
+  return <section className="content-page wrap download-page"><div className="section-index">ROSE BROWSER <span>·</span> DOWNLOAD</div><h1>Install when<br/>it’s ready.</h1><p className="content-lede">The signed Development build installs into your user account. Stable system packages will follow after validation.</p><DownloadPanel/><p className="integrity-note"><LockKeyhole size={14}/> The installer verifies the release signature and checksum before installing.</p></section>;
 }
 
 function Footer() {

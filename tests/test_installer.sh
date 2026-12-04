@@ -9,7 +9,7 @@ version="$(bash "$INSTALLER" --version)"
 [[ "$version" == "0.1.0-dev" ]] || { echo "unexpected installer version: $version" >&2; exit 1; }
 
 bash "$INSTALLER" --help > "$TMP/help.txt"
-for option in '--system cachyos|arch|debian|ubuntu|fedora' '--channel stable|development' '--yes' '--dry-run' '--help' '--version'; do
+for option in '--system cachyos|arch|debian|ubuntu|fedora' '--channel stable|development' '--user-install' '--yes' '--dry-run' '--help' '--version'; do
   grep -Fq -- "$option" "$TMP/help.txt" || { echo "help is missing $option" >&2; exit 1; }
 done
 
@@ -28,6 +28,12 @@ if bash "$INSTALLER" --yes --system debian > "$TMP/missing-channel.out" 2>&1; th
   exit 1
 fi
 grep -Fq -- '--yes requires an explicit --channel' "$TMP/missing-channel.out"
+
+if bash "$INSTALLER" --user-install --yes > "$TMP/user-missing-channel.out" 2>&1; then
+  echo '--user-install must require an explicit channel before network access' >&2
+  exit 1
+fi
+grep -Fq -- '--user-install requires --channel' "$TMP/user-missing-channel.out"
 
 if bash "$INSTALLER" --system > "$TMP/missing-system.out" 2>&1; then
   echo '--system without a value must be rejected' >&2

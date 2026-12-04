@@ -3,6 +3,9 @@ set -Eeuo pipefail
 
 readonly INSTALLER_VERSION="0.1.0-dev"
 readonly MANIFEST_URL="https://browser.wojticore.eu/releases.json"
+readonly RELEASE_VERIFY_KEY='-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEA/3XJvSlnefso+ypzZbM6TkaAA1gSzbhtIqDSIE0V20I=
+-----END PUBLIC KEY-----'
 # Pin this only to a fingerprint verified independently from the published key.
 readonly TRUSTED_RELEASE_KEY_FINGERPRINT=""
 SYSTEM=""
@@ -10,6 +13,7 @@ CHANNEL=""
 ASSUME_YES=0
 DRY_RUN=0
 ALLOW_ARCH_FULL_UPGRADE=0
+USER_INSTALL=0
 TEMP_DIR=""
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
@@ -42,6 +46,7 @@ Rose Browser Linux installer
 Usage: install.sh [options]
   --system cachyos|arch|debian|ubuntu|fedora  Select a supported package family
   --channel stable|development Select the release channel
+  --user-install              Install a signed build into this user account
   --yes                        Skip interactive selection/confirmation
   --dry-run                    Show the plan without changing the system
   --allow-system-upgrade       Permit pacman -Syu when installing on Arch
@@ -50,7 +55,7 @@ Usage: install.sh [options]
 
 Without --system, the installer detects the distribution and asks to confirm.
 Without --channel, it asks which channel to install. It never substitutes an
-unavailable channel. See the project site for a manual-download procedure.
+unavailable channel. --user-install needs --channel and does not require root.
 HELP
 }
 
@@ -58,6 +63,7 @@ while (($#)); do
   case "$1" in
     --system) (($# >= 2)) || { error '--system requires cachyos, arch, debian, ubuntu or fedora'; exit 2; }; SYSTEM="$2"; shift 2 ;;
     --channel) (($# >= 2)) || { error '--channel requires stable or development'; exit 2; }; CHANNEL="$2"; shift 2 ;;
+    --user-install) USER_INSTALL=1; shift ;;
     --yes) ASSUME_YES=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
     --allow-system-upgrade) ALLOW_ARCH_FULL_UPGRADE=1; shift ;;
@@ -93,11 +99,115 @@ ask() {
   printf '%s' "$answer"
 }
 
+install_user_release() {
+  [[ "$USER_INSTALL" -eq 1 ]] || return 1
+  [[ -z "$SYSTEM" ]] || { error '--user-install cannot be combined with --system'; exit 2; }
+  command -v curl >/dev/null 2>&1 || { error 'curl is required'; exit 1; }
+  command -v openssl >/dev/null 2>&1 || { error 'openssl is required'; exit 1; }
+  command -v tar >/dev/null 2>&1 || { error 'tar is required'; exit 1; }
+  command -v sha256sum >/dev/null 2>&1 || { error 'sha256sum is required'; exit 1; }
+  TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rose-browser-install.XXXXXXXX")"
+  chmod 700 "$TEMP_DIR"
+  MANIFEST="$TEMP_DIR/releases.json"
+  curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 "$MANIFEST_URL" -o "$MANIFEST" || { error 'could not retrieve release metadata; no changes were made'; exit 1; }
+  python3 - "$MANIFEST" "$CHANNEL" "$TEMP_DIR/release.json" <<'PY'
+import json, pathlib, re, sys
+manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
+channel = manifest.get("channels", {}).get(sys.argv[2], {})
+if manifest.get("architecture") != "x86_64" or channel.get("available") is not True:
+    raise SystemExit(f"Rose Browser {sys.argv[2]} is not available for x86_64.")
+version = channel.get("version")
+if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+", version):
+    raise SystemExit("The channel does not contain a supported signed Development version.")
+base = f"https://github.com/wmatewski/rose-browser/releases/download/v{version}/"
+package = channel.get("packages", {}).get("archive", {})
+archive = package.get("name") if isinstance(package, dict) else None
+urls = {
+    "archive_url": package.get("url") if isinstance(package, dict) else None,
+    "checksums_url": channel.get("checksums", {}).get("sha256"),
+    "signature_url": channel.get("signatures", {}).get("sha256"),
+}
+if not isinstance(archive, str) or not re.fullmatch(r"[A-Za-z0-9._-]+\.tar\.(?:bz2|xz|zst|gz)", archive):
+    raise SystemExit("Release metadata has an invalid browser archive name.")
+for key, url in urls.items():
+    if not isinstance(url, str) or not url.startswith(base) or ".." in url:
+        raise SystemExit(f"Release metadata has an invalid {key}.")
+if not urls["archive_url"].endswith("/" + archive):
+    raise SystemExit("Release archive URL and name do not match.")
+pathlib.Path(sys.argv[3]).write_text(json.dumps({"version":version,"archive":archive,**urls}))
+PY
+  RELEASE_INFO="$TEMP_DIR/release.json"
+  RELEASE_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$RELEASE_INFO")"
+  ARCHIVE_NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive"])' "$RELEASE_INFO")"
+  ARCHIVE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive_url"])' "$RELEASE_INFO")"
+  CHECKSUMS_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["checksums_url"])' "$RELEASE_INFO")"
+  SIGNATURE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signature_url"])' "$RELEASE_INFO")"
+  curl --fail --silent --show-error --location --retry 2 "$CHECKSUMS_URL" -o "$TEMP_DIR/SHA256SUMS"
+  curl --fail --silent --show-error --location --retry 2 "$SIGNATURE_URL" -o "$TEMP_DIR/SHA256SUMS.sig"
+  printf '%s\n' "$RELEASE_VERIFY_KEY" > "$TEMP_DIR/release-verify-key.pem"
+  openssl pkeyutl -verify -pubin -inkey "$TEMP_DIR/release-verify-key.pem" -rawin -in "$TEMP_DIR/SHA256SUMS" -sigfile "$TEMP_DIR/SHA256SUMS.sig" >/dev/null || { error 'release checksum signature is invalid; no changes were made'; exit 1; }
+  curl --fail --silent --show-error --location --retry 2 "$ARCHIVE_URL" -o "$TEMP_DIR/$ARCHIVE_NAME" || { error 'could not retrieve the signed browser archive; no changes were made'; exit 1; }
+  ARCHIVE_HASH="$(python3 - "$TEMP_DIR/SHA256SUMS" "$ARCHIVE_NAME" <<'PY'
+import pathlib,re,sys
+for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
+    match=re.fullmatch(r"([0-9a-f]{64})  (.+)",line)
+    if match and match.group(2)==sys.argv[2]:
+        print(match.group(1)); break
+else:
+    raise SystemExit("signed checksums do not include the browser archive")
+PY
+)"
+  printf '%s  %s\n' "$ARCHIVE_HASH" "$TEMP_DIR/$ARCHIVE_NAME" | sha256sum --check --status - || { error 'browser archive checksum mismatch; no changes were made'; exit 1; }
+  INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rose-browser/$CHANNEL/$RELEASE_VERSION"
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    info "Verified Rose Browser $RELEASE_VERSION. Would install it for this user at $INSTALL_DIR."
+    return 0
+  fi
+  mkdir -p "$TEMP_DIR/unpacked"
+  tar -xf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR/unpacked" --no-same-owner
+  BROWSER_BIN="$(find "$TEMP_DIR/unpacked" -type f -name firefox -perm -u+x -print -quit)"
+  [[ -n "$BROWSER_BIN" ]] || { error 'signed archive does not contain an executable Firefox browser'; exit 1; }
+  mkdir -p "$(dirname "$INSTALL_DIR")" "${XDG_BIN_HOME:-$HOME/.local/bin}" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  [[ ! -e "$INSTALL_DIR" ]] || { error "installation already exists at $INSTALL_DIR"; exit 1; }
+  mv "$TEMP_DIR/unpacked" "$INSTALL_DIR"
+  BROWSER_BIN="${BROWSER_BIN#"$TEMP_DIR/unpacked"}"
+  BROWSER_BIN="$INSTALL_DIR$BROWSER_BIN"
+  LAUNCHER="${XDG_BIN_HOME:-$HOME/.local/bin}/rose-browser-$CHANNEL"
+  if [[ -e "$LAUNCHER" || -L "$LAUNCHER" ]]; then
+    current_target="$(readlink "$LAUNCHER" 2>/dev/null || true)"
+    case "$current_target" in
+      "${XDG_DATA_HOME:-$HOME/.local/share}/rose-browser/$CHANNEL/"*) ;;
+      *) error "refusing to replace an existing $LAUNCHER"; exit 1 ;;
+    esac
+  fi
+  ln -sfn "$BROWSER_BIN" "$LAUNCHER"
+  python3 - "$BROWSER_BIN" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/rose-browser-$CHANNEL.desktop" "$CHANNEL" <<'PY_DESKTOP'
+from pathlib import Path
+import sys
+binary, desktop, channel = sys.argv[1:]
+def quote(value):
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("\n", "") + '"'
+icon = str(Path(binary).parent / "browser/chrome/icons/default/default128.png")
+lines = ["[Desktop Entry]", "Version=1.0", "Type=Application", f"Name=Rose Browser ({channel.title()})", f"Exec={quote(binary)} %u", f"TryExec={quote(binary)}", f"Icon={icon}", "Terminal=false", "Categories=Network;WebBrowser;", "MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;", ""]
+Path(desktop).write_text("\n".join(lines))
+PY_DESKTOP
+  info "Installed Rose Browser $RELEASE_VERSION for this user. Launch it with $LAUNCHER or from your applications menu."
+}
+
 if [[ -z "$SYSTEM" ]]; then
+  if [[ "$USER_INSTALL" -eq 1 ]]; then
+    [[ -n "$CHANNEL" ]] || { error '--user-install requires --channel'; exit 2; }
+  else
   SYSTEM="$(detect_system)" || { error 'unsupported or unknown Linux distribution; use --system cachyos, arch, debian, ubuntu or fedora'; exit 2; }
   [[ "$ASSUME_YES" -eq 0 ]] || { error '--yes requires explicit --system and --channel options'; exit 2; }
   answer="$(ask "Detected package family '$SYSTEM'. Continue? [y/N]" --system)" || exit $?
   [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || { info 'Installation cancelled.'; exit 0; }
+  fi
+fi
+if [[ "$USER_INSTALL" -eq 1 ]]; then
+  case "$CHANNEL" in stable|development) ;; *) error "unsupported channel: $CHANNEL"; exit 2 ;; esac
+  install_user_release
+  exit $?
 fi
 case "$SYSTEM" in cachyos) SYSTEM=arch ;; ubuntu) SYSTEM=debian ;; esac
 case "$SYSTEM" in arch|debian|fedora) ;; *) error "unsupported system family: $SYSTEM"; exit 2 ;; esac
