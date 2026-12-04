@@ -65,6 +65,16 @@ jobs:
             rose-gecko-${{ runner.os }}-
       - name: Report resources after restoring build cache
         run: free -h; df -h
+      - name: Add temporary swap for Gecko linking
+        run: |
+          set -Eeuo pipefail
+          sudo fallocate -l 8G /swapfile-rose-browser
+          sudo chmod 600 /swapfile-rose-browser
+          sudo mkswap /swapfile-rose-browser
+          sudo swapon /swapfile-rose-browser
+          free -h
+          swapon --show
+          df -h
       - name: Verify and prepare pinned Mozilla source
         run: ./build/scripts/fetch-upstream.sh
       - name: Build Rose Browser
