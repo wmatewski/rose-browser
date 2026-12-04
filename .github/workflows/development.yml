@@ -44,14 +44,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Report runner capacity before building
         run: free -h; df -h; nproc
-      - name: Add temporary swap for Gecko compilation
-        run: |
-          set -Eeuo pipefail
-          sudo fallocate -l 8G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
-          free -h
       - name: Select unique Development release version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -71,6 +63,8 @@ jobs:
           key: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'build/mozconfig', 'distribution/addons.lock.json') }}
           restore-keys: |
             rose-gecko-${{ runner.os }}-
+      - name: Report resources after restoring build cache
+        run: free -h; df -h
       - name: Verify and prepare pinned Mozilla source
         run: ./build/scripts/fetch-upstream.sh
       - name: Build Rose Browser

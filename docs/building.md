@@ -21,6 +21,6 @@ The build script uses Mozilla Mach, downloads Mozilla's pinned compiler tools, i
 
 Set `ROSE_BOOTSTRAP=0` only when the Mozilla compiler tools are already present in `MOZBUILD_STATE_PATH`. Set `ROSE_BUILD_JOBS` to control parallelism; lower values reduce peak memory use. Generated source, toolchains and build output remain under `.cache/`.
 
-The hosted Development workflow builds with one job and adds temporary swap on its GitHub Actions runner. Local compilation can exhaust RAM on workstations with about 8 GiB; use the hosted workflow for the full build instead. It publishes a Development release only after the archive launches headlessly and its checksums are signed.
+The hosted Development workflow builds with one job on a GitHub Actions runner with 16 GiB RAM. Local compilation can exhaust RAM on workstations with about 8 GiB; use the hosted workflow for the full build instead. It publishes a Development release only after the archive launches headlessly and its checksums are signed.
 
 A successful `mach build` alone is not a Rose Browser release. Release acceptance also requires runtime, privacy, package, signature and GUI-session testing. See [release validation](release-validation.md).
