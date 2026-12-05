@@ -32,9 +32,9 @@ archive, destination, executable = sys.argv[1:]
 root = pathlib.Path(destination).resolve()
 with tarfile.open(archive, "r:*") as source:
     source.extractall(root, filter="data")
-binary = next(root.rglob(executable), None)
-if binary is None or not binary.is_file() or not binary.stat().st_mode & 0o111:
-    raise SystemExit(f"Browser launcher missing from archive: {executable}")
+binary = next((path for name in (executable, "firefox") for path in root.rglob(name) if path.is_file() and path.stat().st_mode & 0o111), None)
+if binary is None:
+    raise SystemExit(f"Browser launcher missing from archive: {executable} or firefox")
 launcher = root / executable
 if binary != launcher:
     launcher.symlink_to(binary.relative_to(root))
