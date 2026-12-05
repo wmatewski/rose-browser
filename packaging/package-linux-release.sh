@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 ARCHIVE="${1:?usage: package-linux-release.sh ARCHIVE OUTPUT VERSION CHANNEL}"
 OUT="${2:?usage: package-linux-release.sh ARCHIVE OUTPUT VERSION CHANNEL}"
 VERSION="${3:?usage: package-linux-release.sh ARCHIVE OUTPUT VERSION CHANNEL}"
