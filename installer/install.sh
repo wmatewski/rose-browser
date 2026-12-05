@@ -188,9 +188,32 @@ binary, desktop, channel = sys.argv[1:]
 def quote(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("\n", "") + '"'
 icon = str(Path(binary).parent / "browser/chrome/icons/default/default128.png")
-lines = ["[Desktop Entry]", "Version=1.0", "Type=Application", f"Name=Rose Browser ({channel.title()})", f"Exec={quote(binary)} %u", f"TryExec={quote(binary)}", f"Icon={icon}", "Terminal=false", "Categories=Network;WebBrowser;", "MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;", ""]
+lines = [
+    "[Desktop Entry]",
+    "Version=1.0",
+    "Type=Application",
+    f"Name=Rose Browser ({channel.title()})",
+    "GenericName=Web Browser",
+    f"Exec={quote(binary)} %u",
+    f"TryExec={binary}",
+    f"Icon={icon}",
+    "Terminal=false",
+    "Categories=Network;WebBrowser;",
+    "Keywords=rose;browser;internet;web;",
+    "MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;",
+    "",
+]
 Path(desktop).write_text("\n".join(lines))
 PY_DESKTOP
+  applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$applications_dir" >/dev/null 2>&1 || true
+  fi
+  if command -v kbuildsycoca6 >/dev/null 2>&1; then
+    kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+  elif command -v kbuildsycoca5 >/dev/null 2>&1; then
+    kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
+  fi
   info "Installed Rose Browser $RELEASE_VERSION for this user. Launch it with $LAUNCHER or from your applications menu."
 }
 
