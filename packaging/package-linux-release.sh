@@ -36,8 +36,10 @@ binary = next((path for name in (executable, "firefox") for path in root.rglob(n
 if binary is None:
     raise SystemExit(f"Browser launcher missing from archive: {executable} or firefox")
 launcher = root / executable
-if binary != launcher:
+if binary != launcher and not launcher.exists() and not launcher.is_symlink():
     launcher.symlink_to(binary.relative_to(root))
+if not launcher.is_file() or not launcher.stat().st_mode & 0o111:
+    raise SystemExit(f"Browser launcher path is not executable: {executable}")
 icon = next(root.rglob("default128.png"), None)
 if icon is None:
     raise SystemExit("Browser archive has no default128.png icon")
