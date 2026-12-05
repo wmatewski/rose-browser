@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml,
-  LockKeyhole, Menu, Moon, Search, Shield, Sun, X,
+  LockKeyhole, Menu, Moon, Search, Shield, Sun, SunMoon, X,
 } from "lucide-react";
 
 type Channel = {
@@ -157,17 +157,32 @@ const searchProviders: { id: SearchProvider; name: string; detail: string; endpo
 
 function StartPage() {
   const [provider, setProvider] = useState<SearchProvider>("duckduckgo");
+  const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   useEffect(() => {
     document.title = "Nowa karta — Rose Browser";
     document.documentElement.lang = "pl";
     try {
       const saved = localStorage.getItem("rose-search-provider") as SearchProvider | null;
       if (searchProviders.some((item) => item.id === saved)) setProvider(saved!);
+      const savedTheme = localStorage.getItem("rose-start-theme");
+      if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
     } catch { /* Storage can be disabled; DuckDuckGo remains the default. */ }
   }, []);
+  useEffect(() => {
+    if (theme === "system") delete document.documentElement.dataset.startTheme;
+    else document.documentElement.dataset.startTheme = theme;
+  }, [theme]);
   function chooseProvider(next: SearchProvider) {
     setProvider(next);
     try { localStorage.setItem("rose-search-provider", next); } catch { /* Keep selection for this tab. */ }
+  }
+  function cycleTheme() {
+    const next = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
+    setTheme(next);
+    try {
+      if (next === "system") localStorage.removeItem("rose-start-theme");
+      else localStorage.setItem("rose-start-theme", next);
+    } catch { /* Keep selection for this tab. */ }
   }
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -180,7 +195,13 @@ function StartPage() {
   return <main className="start-shell" data-enter>
     <header className="start-header">
       <a className="start-brand" href="/" aria-label="Rose Browser"><img src="/rose-mark.svg" alt=""/><span>Rose<span className="start-brand-light"> Browser</span></span></a>
-      <a className="start-project-link" href="https://github.com/wmatewski/rose-browser">O projekcie <ArrowUpRight size={15}/></a>
+      <div className="start-header-actions">
+        <button className="start-theme-toggle" type="button" onClick={cycleTheme} aria-label={`Motyw: ${theme === "system" ? "systemowy" : theme === "light" ? "jasny" : "ciemny"}. Zmień motyw`} title={`Motyw ${theme === "system" ? "systemowy" : theme === "light" ? "jasny" : "ciemny"}`}>
+          {theme === "system" ? <SunMoon size={16}/> : theme === "dark" ? <Moon size={16}/> : <Sun size={16}/>}
+          <span>{theme === "system" ? "Systemowy" : theme === "light" ? "Jasny" : "Ciemny"}</span>
+        </button>
+        <a className="start-project-link" href="https://github.com/wmatewski/rose-browser">O projekcie <ArrowUpRight size={15}/></a>
+      </div>
     </header>
     <section className="start-content" aria-labelledby="start-title">
       <div className="start-intro">

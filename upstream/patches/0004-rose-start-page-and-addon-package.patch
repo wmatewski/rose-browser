@@ -1,11 +1,23 @@
 diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
 --- a/browser/installer/package-manifest.in
 +++ b/browser/installer/package-manifest.in
-@@ -465,3 +465,4 @@
+@@ -465,3 +465,5 @@
  #if defined(BUILT_BY_MOZILLA)
  @RESPATH@/distribution/*
  #endif
 +@RESPATH@/distribution/extensions/*.xpi
++@RESPATH@/distribution/policies.json
+diff --git a/browser/app/distribution/moz.build b/browser/app/distribution/moz.build
+--- a/browser/app/distribution/moz.build
++++ b/browser/app/distribution/moz.build
+@@ -13,3 +13,7 @@ if CONFIG["BUILT_BY_MOZILLA"]:
+ FINAL_TARGET_FILES.distribution.extensions += [
+     "uBlock0@raymondhill.net.xpi",
+ ]
++
++FINAL_TARGET_FILES.distribution += [
++    "policies.json",
++]
 diff --git a/browser/modules/AboutNewTab.sys.mjs b/browser/modules/AboutNewTab.sys.mjs
 --- a/browser/modules/AboutNewTab.sys.mjs
 +++ b/browser/modules/AboutNewTab.sys.mjs
