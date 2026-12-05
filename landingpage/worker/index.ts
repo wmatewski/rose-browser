@@ -1,6 +1,6 @@
 const REPOSITORY = "wmatewski/rose-browser";
 const CACHE_TTL_SECONDS = 900;
-const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=2";
+const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=3";
 
 type ReleaseChannel = "development" | "stable";
 type ReleaseManifest = {
@@ -67,7 +67,7 @@ function compareTags(a: string, b: string, channel: ReleaseChannel): number {
 }
 
 async function fetchReleases(): Promise<GitHubRelease[]> {
-  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`, {
+  const response = await fetch(`https://api.github.com/repos/${REPOSITORY}/releases?per_page=100&page=1`, {
     headers: {
       Accept: "application/vnd.github+json",
       "User-Agent": "Rose-Browser-release-manifest",
