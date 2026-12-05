@@ -341,9 +341,27 @@ EOF_REPO
       sudo pacman-key --add "$TEMP_DIR/rose-release-key.asc"
       sudo pacman-key --lsign-key "$REPO_KEY_FINGERPRINT"
     fi
-    if ! grep -Fq "[$REPO_NAME]" /etc/pacman.conf; then
-      printf "\n[%s]\nServer = %s/\$arch\nSigLevel = Required DatabaseRequired\n" "$REPO_NAME" "$REPO_URL" | sudo tee -a /etc/pacman.conf >/dev/null
-    fi
+    # Replace only our repository section so reruns repair stale URLs while
+    # preserving every other pacman repository and setting.
+    python3 - /etc/pacman.conf "$TEMP_DIR/pacman.conf" "$REPO_NAME" "$REPO_URL" <<'PY_PACMAN'
+import pathlib, sys
+source, destination = map(pathlib.Path, sys.argv[1:3])
+repo, url = sys.argv[3:]
+lines = source.read_text().splitlines()
+result = []
+skip = False
+for line in lines:
+    if line.strip() == f"[{repo}]":
+        skip = True
+        continue
+    if skip and line.lstrip().startswith("["):
+        skip = False
+    if not skip:
+        result.append(line)
+result.extend(["", f"[{repo}]", f"Server = {url}/$arch", "SigLevel = Required DatabaseRequired"])
+destination.write_text("\n".join(result) + "\n")
+PY_PACMAN
+    sudo install -o root -g root -m "$(stat -c '%a' /etc/pacman.conf)" "$TEMP_DIR/pacman.conf" /etc/pacman.conf
     sudo pacman -Syu --needed "$PACKAGE"
     ;;
 esac
