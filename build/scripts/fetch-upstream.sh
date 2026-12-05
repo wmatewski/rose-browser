@@ -35,7 +35,13 @@ ACTUAL_SHA512="$(sha512sum "$CACHE/$ARCHIVE_NAME" | cut -d' ' -f1)"
 [[ "$ACTUAL_SHA512" == "$EXPECTED_SHA512" ]] || { echo "Source archive SHA-512 mismatch" >&2; exit 5; }
 MANIFEST_SHA512="$(awk -v file="source/$ARCHIVE_NAME" '$2 == file { print $1 }' "$CACHE/SHA512SUMS")"
 [[ "$ACTUAL_SHA512" == "$MANIFEST_SHA512" ]] || { echo "Archive digest does not match signed Mozilla manifest" >&2; exit 6; }
-if [[ ! -d "$CACHE/firefox-${VERSION%esr}" ]]; then
+if [[ ! -x "$CACHE/firefox-${VERSION%esr}/mach" ]]; then
+  # A failed build checkpoint may leave only obj-rose under this path. Extract
+  # the verified source archive over it so the next run can resume the build.
   tar -xJf "$CACHE/$ARCHIVE_NAME" -C "$CACHE"
 fi
+[[ -x "$CACHE/firefox-${VERSION%esr}/mach" ]] || {
+  echo "Verified source archive did not produce firefox-${VERSION%esr}/mach" >&2
+  exit 7
+}
 printf 'Verified Firefox ESR %s source (%s)\n' "$VERSION" "$ACTUAL_SHA512"

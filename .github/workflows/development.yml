@@ -121,8 +121,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/rose-browser-unpacked"
           archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
           tar -xf "$archive" -C "$RUNNER_TEMP/rose-browser-unpacked" --no-same-owner
-          browser_bin="$(find "$RUNNER_TEMP/rose-browser-unpacked" -type f -name firefox -perm -u+x -print -quit)"
-          [[ -n "$browser_bin" ]] || { echo "Firefox executable missing from package" >&2; exit 1; }
+          app_name="$(sed -n 's/^MOZ_APP_NAME="\([^"]*\)"/\1/p' browser/branding/rose/configure.sh)"
+          browser_bin="$(find "$RUNNER_TEMP/rose-browser-unpacked" \( -type f -o -type l \) -executable \( -name "$app_name" -o -name firefox \) -print -quit)"
+          [[ -n "$browser_bin" ]] || {
+            echo "Browser launcher '$app_name' missing from package; executable files found:" >&2
+            find "$RUNNER_TEMP/rose-browser-unpacked" -type f -executable -printf '%P\n' | head -n 40 >&2
+            exit 1
+          }
           MOZ_HEADLESS=1 "$browser_bin" --headless --version
           mkdir -p "$RUNNER_TEMP/rose-smoke-profile"
           MOZ_HEADLESS=1 "$browser_bin" --headless --no-remote --profile "$RUNNER_TEMP/rose-smoke-profile" --screenshot "$RUNNER_TEMP/rose-smoke.png" about:blank
