@@ -14,6 +14,7 @@
   "patches": [
     "0001-add-rose-preferences.patch",
     "0002-rose-application-identity.patch",
-    "0003-bundle-signed-ublock-origin.patch"
+    "0003-bundle-signed-ublock-origin.patch",
+    "0004-rose-start-page-and-addon-package.patch"
   ]
 }

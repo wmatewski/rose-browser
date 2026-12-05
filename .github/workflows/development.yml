@@ -128,6 +128,25 @@ jobs:
             find "$RUNNER_TEMP/rose-browser-unpacked" -type f -executable -printf '%P\n' | head -n 40 >&2
             exit 1
           }
+          addon="$RUNNER_TEMP/rose-browser-unpacked/distribution/extensions/uBlock0@raymondhill.net.xpi"
+          [[ -s "$addon" ]] || {
+            echo "Signed uBlock Origin is missing from the packaged browser at $addon" >&2
+            find "$RUNNER_TEMP/rose-browser-unpacked" -path '*/distribution/*' -type f -printf '%P\n' >&2 | head -n 40
+            exit 1
+          }
+          python3 - "$addon" <<'PY'
+          import json, pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(archive) as xpi:
+              manifest = json.loads(xpi.read("manifest.json"))
+              extension_id = manifest.get("browser_specific_settings", {}).get("gecko", {}).get("id")
+              if extension_id != "uBlock0@raymondhill.net":
+                  raise SystemExit(f"Unexpected bundled extension ID: {extension_id!r}")
+              required = {"META-INF/mozilla.rsa", "META-INF/mozilla.sf"}
+              if not required.issubset(xpi.namelist()):
+                  raise SystemExit("Bundled uBlock Origin is not Mozilla-signed")
+              print(f"Verified bundled {manifest['name']} {manifest['version']} ({extension_id})")
+          PY
           expected_version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
           version_output="$(MOZ_HEADLESS=1 "$browser_bin" --headless --version 2>&1)"
           printf '%s\n' "$version_output"

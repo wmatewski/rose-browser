@@ -21,8 +21,11 @@ if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
 else
   RED=""; RESET=""
 fi
-info() { printf '%s\n' "$*"; }
+info() { printf 'Rose Browser: %s\n' "$*"; }
+step() { printf '\n==> %s\n' "$*"; }
 error() { printf '%sError:%s %s\n' "$RED" "$RESET" "$*" >&2; }
+CURL_PROGRESS=()
+if [[ -t 2 ]]; then CURL_PROGRESS=(--progress-bar); else CURL_PROGRESS=(--silent); fi
 cleanup() {
   if [[ -n "$TEMP_DIR" && -d "$TEMP_DIR" ]]; then
     python3 - "$TEMP_DIR" <<'PY_CLEAN'
@@ -68,7 +71,7 @@ while (($#)); do
     --dry-run) DRY_RUN=1; shift ;;
     --allow-system-upgrade) ALLOW_ARCH_FULL_UPGRADE=1; shift ;;
     --help|-h) usage; exit 0 ;;
-    --version) info "$INSTALLER_VERSION"; exit 0 ;;
+    --version) printf '%s\n' "$INSTALLER_VERSION"; exit 0 ;;
     *) error "unknown option: $1"; usage >&2; exit 2 ;;
   esac
 done
@@ -109,7 +112,8 @@ install_user_release() {
   TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rose-browser-install.XXXXXXXX")"
   chmod 700 "$TEMP_DIR"
   MANIFEST="$TEMP_DIR/releases.json"
-  curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 "$MANIFEST_URL" -o "$MANIFEST" || { error 'could not retrieve release metadata; no changes were made'; exit 1; }
+  step 'Downloading signed release information...'
+  curl --fail --show-error --location --retry 2 --connect-timeout 15 "${CURL_PROGRESS[@]}" "$MANIFEST_URL" -o "$MANIFEST" || { error 'could not retrieve release metadata; no changes were made'; exit 1; }
   python3 - "$MANIFEST" "$CHANNEL" "$TEMP_DIR/release.json" <<'PY'
 import json, pathlib, re, sys
 manifest = json.loads(pathlib.Path(sys.argv[1]).read_text())
@@ -142,11 +146,13 @@ PY
   ARCHIVE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive_url"])' "$RELEASE_INFO")"
   CHECKSUMS_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["checksums_url"])' "$RELEASE_INFO")"
   SIGNATURE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signature_url"])' "$RELEASE_INFO")"
-  curl --fail --silent --show-error --location --retry 2 "$CHECKSUMS_URL" -o "$TEMP_DIR/SHA256SUMS"
-  curl --fail --silent --show-error --location --retry 2 "$SIGNATURE_URL" -o "$TEMP_DIR/SHA256SUMS.sig"
+  step "Checking the signature for Rose Browser $RELEASE_VERSION..."
+  curl --fail --show-error --location --retry 2 "${CURL_PROGRESS[@]}" "$CHECKSUMS_URL" -o "$TEMP_DIR/SHA256SUMS"
+  curl --fail --show-error --location --retry 2 "${CURL_PROGRESS[@]}" "$SIGNATURE_URL" -o "$TEMP_DIR/SHA256SUMS.sig"
   printf '%s\n' "$RELEASE_VERIFY_KEY" > "$TEMP_DIR/release-verify-key.pem"
   openssl pkeyutl -verify -pubin -inkey "$TEMP_DIR/release-verify-key.pem" -rawin -in "$TEMP_DIR/SHA256SUMS" -sigfile "$TEMP_DIR/SHA256SUMS.sig" >/dev/null || { error 'release checksum signature is invalid; no changes were made'; exit 1; }
-  curl --fail --silent --show-error --location --retry 2 "$ARCHIVE_URL" -o "$TEMP_DIR/$ARCHIVE_NAME" || { error 'could not retrieve the signed browser archive; no changes were made'; exit 1; }
+  step "Downloading Rose Browser $RELEASE_VERSION..."
+  curl --fail --show-error --location --retry 2 "${CURL_PROGRESS[@]}" "$ARCHIVE_URL" -o "$TEMP_DIR/$ARCHIVE_NAME" || { error 'could not retrieve the signed browser archive; no changes were made'; exit 1; }
   ARCHIVE_HASH="$(python3 - "$TEMP_DIR/SHA256SUMS" "$ARCHIVE_NAME" <<'PY'
 import pathlib,re,sys
 for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
@@ -157,12 +163,14 @@ else:
     raise SystemExit("signed checksums do not include the browser archive")
 PY
 )"
+  step 'Verifying the downloaded browser archive...'
   printf '%s  %s\n' "$ARCHIVE_HASH" "$TEMP_DIR/$ARCHIVE_NAME" | sha256sum --check --status - || { error 'browser archive checksum mismatch; no changes were made'; exit 1; }
   INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rose-browser/$CHANNEL/$RELEASE_VERSION"
   if [[ "$DRY_RUN" -eq 1 ]]; then
     info "Verified Rose Browser $RELEASE_VERSION. Would install it for this user at $INSTALL_DIR."
     return 0
   fi
+  step 'Unpacking browser files...'
   mkdir -p "$TEMP_DIR/unpacked"
   tar -xf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR/unpacked" --no-same-owner
   BROWSER_BIN="$(find "$TEMP_DIR/unpacked" -type f \( -name "rose-browser-$CHANNEL" -o -name rose-browser -o -name firefox \) -perm -u+x -print -quit)"
@@ -180,6 +188,7 @@ PY
       *) error "refusing to replace an existing $LAUNCHER"; exit 1 ;;
     esac
   fi
+  step 'Adding Rose Browser to your applications menu...'
   ln -sfn "$BROWSER_BIN" "$LAUNCHER"
   python3 - "$BROWSER_BIN" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/rose-browser-$CHANNEL.desktop" "$CHANNEL" <<'PY_DESKTOP'
 from pathlib import Path
@@ -214,7 +223,7 @@ PY_DESKTOP
   elif command -v kbuildsycoca5 >/dev/null 2>&1; then
     kbuildsycoca5 --noincremental >/dev/null 2>&1 || true
   fi
-  info "Installed Rose Browser $RELEASE_VERSION for this user. Launch it with $LAUNCHER or from your applications menu."
+  info "Installed Rose Browser $RELEASE_VERSION. Launch it with $LAUNCHER or from your applications menu."
 }
 
 if [[ -z "$SYSTEM" ]]; then
@@ -244,7 +253,8 @@ TEMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rose-browser-install.XXXXXXXX")"
 chmod 700 "$TEMP_DIR"
 MANIFEST="$TEMP_DIR/releases.json"
 command -v curl >/dev/null 2>&1 || { error 'curl is required'; exit 1; }
-curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 "$MANIFEST_URL" -o "$MANIFEST" || { error 'could not retrieve release metadata; no changes were made'; exit 1; }
+step 'Downloading signed repository information...'
+curl --fail --show-error --location --retry 2 --connect-timeout 15 "${CURL_PROGRESS[@]}" "$MANIFEST_URL" -o "$MANIFEST" || { error 'could not retrieve release metadata; no changes were made'; exit 1; }
 if ! python3 - "$MANIFEST" "$CHANNEL" "$SYSTEM" <<'PY'
 import json,sys
 m=json.load(open(sys.argv[1])); c=m.get("channels",{}).get(sys.argv[2],{})
@@ -277,7 +287,8 @@ KEY_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["keyU
 REPO_KEY_FINGERPRINT="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["keyFingerprint"])' "$TEMP_DIR/repository.json")"
 REPO_SUITE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("suite", sys.argv[2]))' "$TEMP_DIR/repository.json" "$CHANNEL")"
 [[ "$REPO_KEY_FINGERPRINT" == "$TRUSTED_RELEASE_KEY_FINGERPRINT" ]] || { error 'release key fingerprint does not match the installer pin'; exit 1; }
-curl --fail --silent --show-error --location --retry 2 "$KEY_URL" -o "$TEMP_DIR/rose-release-key.asc"
+step 'Verifying the repository signing key...'
+curl --fail --show-error --location --retry 2 "${CURL_PROGRESS[@]}" "$KEY_URL" -o "$TEMP_DIR/rose-release-key.asc"
 ACTUAL_FINGERPRINT="$(gpg --batch --with-colons --show-keys "$TEMP_DIR/rose-release-key.asc" 2>/dev/null | awk -F: '$1=="fpr" {print $10; exit}')"
 [[ "$ACTUAL_FINGERPRINT" == "$TRUSTED_RELEASE_KEY_FINGERPRINT" ]] || { error 'downloaded public key fingerprint mismatch'; exit 1; }
 
@@ -293,6 +304,7 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   info "Would configure signed $SYSTEM repository $REPO_URL and install $PACKAGE."
   exit 0
 fi
+step "Installing Rose Browser $CHANNEL through the signed $SYSTEM repository..."
 sudo -v
 case "$SYSTEM" in
   debian)

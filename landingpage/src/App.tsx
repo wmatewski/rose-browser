@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, CodeXml,
-  LockKeyhole, Menu, Moon, Shield, Sun, X,
+  LockKeyhole, Menu, Moon, Search, Shield, Sun, X,
 } from "lucide-react";
 
 type Channel = {
@@ -147,8 +148,60 @@ function Footer() {
   return <footer className="site-footer"><div className="wrap footer-top"><Brand compact/><span className="footer-slogan">Less browser. More freedom.</span><span className="footer-status"><i/> Development in progress</span></div><div className="wrap footer-bottom"><span>© Rose Browser Project · Open source</span><div><a href="/privacy">Privacy</a><a href="/security">Security</a><a href="/docs/contributing">Contributing</a><a href="https://github.com/wmatewski/rose-browser">Source <ArrowUpRight size={13}/></a></div></div></footer>;
 }
 
+type SearchProvider = "duckduckgo" | "brave" | "google";
+const searchProviders: { id: SearchProvider; name: string; detail: string; endpoint: string }[] = [
+  { id: "duckduckgo", name: "DuckDuckGo", detail: "Prywatność na pierwszym miejscu", endpoint: "https://duckduckgo.com/?q=" },
+  { id: "brave", name: "Brave Search", detail: "Niezależna wyszukiwarka", endpoint: "https://search.brave.com/search?q=" },
+  { id: "google", name: "Google", detail: "Znajdź to, czego szukasz", endpoint: "https://www.google.com/search?q=" },
+];
+
+function StartPage() {
+  const [provider, setProvider] = useState<SearchProvider>("duckduckgo");
+  useEffect(() => {
+    document.title = "Nowa karta — Rose Browser";
+    document.documentElement.lang = "pl";
+    try {
+      const saved = localStorage.getItem("rose-search-provider") as SearchProvider | null;
+      if (searchProviders.some((item) => item.id === saved)) setProvider(saved!);
+    } catch { /* Storage can be disabled; DuckDuckGo remains the default. */ }
+  }, []);
+  function chooseProvider(next: SearchProvider) {
+    setProvider(next);
+    try { localStorage.setItem("rose-search-provider", next); } catch { /* Keep selection for this tab. */ }
+  }
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const query = String(form.get("q") ?? "").trim();
+    if (!query) return;
+    const engine = searchProviders.find((item) => item.id === provider) ?? searchProviders[0];
+    window.location.assign(`${engine.endpoint}${encodeURIComponent(query)}`);
+  }
+  return <main className="start-shell" data-enter>
+    <header className="start-header">
+      <a className="start-brand" href="/" aria-label="Rose Browser"><img src="/rose-mark.svg" alt=""/><span>Rose<span className="start-brand-light"> Browser</span></span></a>
+      <a className="start-project-link" href="https://github.com/wmatewski/rose-browser">O projekcie <ArrowUpRight size={15}/></a>
+    </header>
+    <section className="start-content" aria-labelledby="start-title">
+      <div className="start-intro">
+        <p className="start-kicker"><span/> TWÓJ SPOKOJNY PUNKT STARTU</p>
+        <h1 id="start-title">Dokąd dziś<br/><em>zajrzymy?</em></h1>
+        <p className="start-lede">Wyszukuj po swojemu. Ty wybierasz, gdzie zaczyna się Twoja droga po sieci.</p>
+      </div>
+      <form className="start-search" onSubmit={search} role="search">
+        <label className="start-search-label" htmlFor="start-query">CZEGO SZUKASZ?</label>
+        <div className="start-input-row"><Search size={21} aria-hidden="true"/><input id="start-query" name="q" type="search" placeholder="Wpisz temat, pytanie lub adres…" autoFocus autoComplete="off"/><button type="submit" aria-label="Szukaj"><span>Szukaj</span><ArrowRight size={18}/></button></div>
+        <fieldset className="start-providers"><legend>Wyszukiwarka</legend>{searchProviders.map((item) => <button key={item.id} type="button" className={`start-provider${provider === item.id ? " selected" : ""}`} aria-pressed={provider === item.id} onClick={() => chooseProvider(item.id)}><span className="provider-radio"/><span className="provider-copy"><strong>{item.name}</strong><small>{item.detail}</small></span></button>)}</fieldset>
+      </form>
+      <nav className="start-links" aria-label="Szybkie linki"><span>SZYBKI DOSTĘP</span><a href="https://github.com/wmatewski/rose-browser">Kod źródłowy <ArrowUpRight size={13}/></a><a href="https://browser.wojticore.eu/releases">Wydania <ArrowUpRight size={13}/></a></nav>
+    </section>
+    <footer className="start-footer"><span><i/> Rose Browser · spokojniej po sieci</span><a href="/privacy">Ustawienia prywatności <ArrowUpRight size={13}/></a></footer>
+  </main>;
+}
+
 export default function App() {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
+  if (path === "/start") return <StartPage/>;
   const routed = path === "/download" ? <DownloadPage/> : path === "/" ? <Home/> : <ContentPage path={path}/>;
   return <><a className="skip-link" href="#main">Skip to content</a><Header/><main id="main">{routed}</main><Footer/></>;
 }

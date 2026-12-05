@@ -19,6 +19,8 @@ for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(s
       applied="$(grep -Fq 'Rose Browser Project' "$SOURCE/browser/moz.configure" && echo yes || echo no)" ;;
     0003-bundle-signed-ublock-origin.patch)
       applied="$(grep -Fq 'uBlock0@raymondhill.net.xpi' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
+    0004-rose-start-page-and-addon-package.patch)
+      applied="$(grep -Fq 'ROSE_START_URL = "https://browser.wojticore.eu/start"' "$SOURCE/browser/modules/AboutNewTab.sys.mjs" && grep -Fq '@RESPATH@/distribution/extensions/*.xpi' "$SOURCE/browser/installer/package-manifest.in" && echo yes || echo no)" ;;
     *) echo "No idempotency check defined for $patch_file" >&2; exit 2 ;;
   esac
   if [[ "$applied" != yes ]]; then
