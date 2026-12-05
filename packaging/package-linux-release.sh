@@ -32,9 +32,12 @@ archive, destination, executable = sys.argv[1:]
 root = pathlib.Path(destination).resolve()
 with tarfile.open(archive, "r:*") as source:
     source.extractall(root, filter="data")
-binary = root / executable
-if not binary.is_file() or not binary.stat().st_mode & 0o111:
+binary = next(root.rglob(executable), None)
+if binary is None or not binary.is_file() or not binary.stat().st_mode & 0o111:
     raise SystemExit(f"Browser launcher missing from archive: {executable}")
+launcher = root / executable
+if binary != launcher:
+    launcher.symlink_to(binary.relative_to(root))
 icon = next(root.rglob("default128.png"), None)
 if icon is None:
     raise SystemExit("Browser archive has no default128.png icon")
