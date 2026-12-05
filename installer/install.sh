@@ -151,7 +151,7 @@ PY
 import pathlib,re,sys
 for line in pathlib.Path(sys.argv[1]).read_text().splitlines():
     match=re.fullmatch(r"([0-9a-f]{64})  (.+)",line)
-    if match and match.group(2)==sys.argv[2]:
+    if match and pathlib.PurePath(match.group(2)).name==sys.argv[2]:
         print(match.group(1)); break
 else:
     raise SystemExit("signed checksums do not include the browser archive")
@@ -165,8 +165,8 @@ PY
   fi
   mkdir -p "$TEMP_DIR/unpacked"
   tar -xf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR/unpacked" --no-same-owner
-  BROWSER_BIN="$(find "$TEMP_DIR/unpacked" -type f -name firefox -perm -u+x -print -quit)"
-  [[ -n "$BROWSER_BIN" ]] || { error 'signed archive does not contain an executable Firefox browser'; exit 1; }
+  BROWSER_BIN="$(find "$TEMP_DIR/unpacked" -type f \( -name "rose-browser-$CHANNEL" -o -name rose-browser -o -name firefox \) -perm -u+x -print -quit)"
+  [[ -n "$BROWSER_BIN" ]] || { error 'signed archive does not contain an executable Rose Browser launcher'; exit 1; }
   mkdir -p "$(dirname "$INSTALL_DIR")" "${XDG_BIN_HOME:-$HOME/.local/bin}" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   [[ ! -e "$INSTALL_DIR" ]] || { error "installation already exists at $INSTALL_DIR"; exit 1; }
   mv "$TEMP_DIR/unpacked" "$INSTALL_DIR"
@@ -231,10 +231,15 @@ if m.get("architecture") != "x86_64":
     print("No release is available for this architecture.",file=sys.stderr); raise SystemExit(1)
 r=c.get("repositories",{}).get(sys.argv[3])
 if not isinstance(r,dict) or not r.get("url") or not r.get("keyUrl") or not r.get("keyFingerprint"):
-    print("Release metadata is missing signed repository configuration.",file=sys.stderr); raise SystemExit(1)
+    print("Signed system repositories are not published for this release channel.",file=sys.stderr); raise SystemExit(1)
 PY
 then
-  error 'release metadata did not authorize installation'; exit 1
+  if [[ "$CHANNEL" == development ]]; then
+    error 'Development is currently a signed per-user install. Run: curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel development'
+  else
+    error 'signed system repository metadata is unavailable; no changes were made'
+  fi
+  exit 1
 fi
 if [[ -z "$TRUSTED_RELEASE_KEY_FINGERPRINT" ]]; then
   error 'installer has no independently pinned Rose signing-key fingerprint; no system changes were made'
