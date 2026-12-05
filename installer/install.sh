@@ -347,6 +347,9 @@ EOF_REPO
 import pathlib, sys
 source, destination = map(pathlib.Path, sys.argv[1:3])
 repo, url = sys.argv[3:]
+url = url.rstrip("/")
+if not url.endswith("/$arch"):
+    url += "/$arch"
 lines = source.read_text().splitlines()
 result = []
 skip = False
@@ -358,7 +361,7 @@ for line in lines:
         skip = False
     if not skip:
         result.append(line)
-result.extend(["", f"[{repo}]", f"Server = {url}/$arch", "SigLevel = Required DatabaseRequired"])
+result.extend(["", f"[{repo}]", f"Server = {url}", "SigLevel = Required DatabaseRequired"])
 destination.write_text("\n".join(result) + "\n")
 PY_PACMAN
     sudo install -o root -g root -m "$(stat -c '%a' /etc/pacman.conf)" "$TEMP_DIR/pacman.conf" /etc/pacman.conf
