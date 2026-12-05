@@ -71,10 +71,10 @@ contents = [
 ]
 base = {
     "name": package, "arch": "amd64", "platform": "linux", "maintainer": "Rose Browser <packages@browser.wojticore.eu>",
-    "description": f"Privacy-focused Gecko browser ({package} channel)", "homepage": "https://browser.wojticore.eu",
+    "description": f"Privacy-focused Gecko browser ({package} channel)", "homepage": "https://browser.wojticore.eu", "release": rpm_release,
     "license": "MPL-2.0", "contents": contents,
     "deb": {"signature": {"method": "debsign", "key_file": key, "signer": "Rose Browser <packages@browser.wojticore.eu>"}},
-    "rpm": {"release": rpm_release, "signature": {"key_file": key}},
+    "rpm": {"signature": {"key_file": key}},
     "archlinux": {"arch": "x86_64", "pkgbase": package, "packager": "Rose Browser <packages@browser.wojticore.eu>"},
 }
 for packager, version in (("deb", deb), ("rpm", rpm), ("archlinux", arch)):
