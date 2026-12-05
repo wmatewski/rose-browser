@@ -118,7 +118,7 @@ jobs:
           archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
           ROSE_PACKAGE_SIGNING_KEY_FILE="$key_file" \
           ROSE_PACKAGE_SIGNING_PASSPHRASE="$ROSE_PACKAGE_SIGNING_PASSPHRASE" \
-            ./packaging/package-linux-release.sh "$archive" "$OUT" "$VERSION" development
+            bash ./packaging/package-linux-release.sh "$archive" "$OUT" "$VERSION" development
           python3 - "$OUT/rose-release-manifest.json" "$OUT/repository-index.json" <<'PY'
           import json, pathlib, sys
           manifest_path, index_path = map(pathlib.Path, sys.argv[1:])
