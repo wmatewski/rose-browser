@@ -1,6 +1,6 @@
 const REPOSITORY = "wmatewski/rose-browser";
 const CACHE_TTL_SECONDS = 900;
-const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=1";
+const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=2";
 
 type ReleaseChannel = "development" | "stable";
 type ReleaseManifest = {
