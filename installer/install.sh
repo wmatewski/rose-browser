@@ -365,7 +365,7 @@ result.extend(["", f"[{repo}]", f"Server = {url}", "SigLevel = Required Database
 destination.write_text("\n".join(result) + "\n")
 PY_PACMAN
     sudo install -o root -g root -m "$(stat -c '%a' /etc/pacman.conf)" "$TEMP_DIR/pacman.conf" /etc/pacman.conf
-    sudo pacman -Syu --needed "$PACKAGE"
+    sudo pacman -Syu --needed --noconfirm "$PACKAGE"
     ;;
 esac
 info "Rose Browser $CHANNEL installation completed. Launch with $PACKAGE."
