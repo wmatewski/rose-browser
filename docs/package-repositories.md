@@ -18,4 +18,4 @@ The release manifest advertises these repositories only after the package workfl
 
 ## Publishing prerequisites
 
-The repository currently has no `CLOUDFLARE_API_TOKEN` GitHub Actions secret. The `Landing page deployment` workflow can build the Worker, but it skips deployment without that secret. The package workflow checks `/packages/health` and the live public-key fingerprint before it publishes repository metadata. Until a successful Worker deployment includes the package routes and public key, package publication stops safely and system repository URLs are not live. Configure a dedicated token limited to Workers Scripts:Edit on the Wojticore Group account and add it as that repository secret. Do not reuse Wrangler's local OAuth credentials.
+The `Landing page deployment` workflow uses the `CLOUDFLARE_API_TOKEN` GitHub Actions secret to deploy the Worker and public assets. The package workflow checks `/packages/health` and the live public-key fingerprint before it publishes repository metadata. Keep the token limited to Workers Scripts:Edit on the Wojticore Group account; do not reuse Wrangler's local OAuth credentials.
