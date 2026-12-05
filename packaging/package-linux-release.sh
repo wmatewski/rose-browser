@@ -26,20 +26,19 @@ tree="$stage/opt/$appdir"
 repos="$work/repos"
 mkdir -p "$tree" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/128x128/apps" "$repos"
 
-python3 - "$ARCHIVE" "$tree" "$executable" <<'PY'
+python3 - "$ARCHIVE" "$tree" "$executable" "$appdir" <<'PY'
 import pathlib, sys, tarfile
-archive, destination, executable = sys.argv[1:]
+archive, destination, executable, appdir = sys.argv[1:]
 root = pathlib.Path(destination).resolve()
 with tarfile.open(archive, "r:*") as source:
     source.extractall(root, filter="data")
 binary = next((path for name in (executable, "firefox") for path in root.rglob(name) if path.is_file() and path.stat().st_mode & 0o111), None)
 if binary is None:
     raise SystemExit(f"Browser launcher missing from archive: {executable} or firefox")
-launcher = root / executable
-if binary != launcher and not launcher.exists() and not launcher.is_symlink():
-    launcher.symlink_to(binary.relative_to(root))
-if not launcher.is_file() or not launcher.stat().st_mode & 0o111:
-    raise SystemExit(f"Browser launcher path is not executable: {executable}")
+launcher = root / "rose-browser-launcher"
+relative_binary = binary.relative_to(root).as_posix()
+launcher.write_text(f"#!/bin/sh\nexec /opt/{appdir}/{relative_binary} \"$@\"\n")
+launcher.chmod(0o755)
 icon = next(root.rglob("default128.png"), None)
 if icon is None:
     raise SystemExit("Browser archive has no default128.png icon")
@@ -68,7 +67,7 @@ contents = [
     {"src": f"{stage}/opt/{appdir}/", "dst": f"/opt/{appdir}", "type": "tree"},
     {"src": f"{stage}/usr/share/applications/{package}.desktop", "dst": f"/usr/share/applications/{package}.desktop"},
     {"src": f"{stage}/usr/share/icons/hicolor/128x128/apps/{package}.png", "dst": f"/usr/share/icons/hicolor/128x128/apps/{package}.png"},
-    {"src": f"/opt/{appdir}/{executable}", "dst": f"/usr/bin/{package}", "type": "symlink"},
+    {"src": f"/opt/{appdir}/rose-browser-launcher", "dst": f"/usr/bin/{package}", "type": "symlink"},
 ]
 base = {
     "name": package, "arch": "amd64", "platform": "linux", "maintainer": "Rose Browser <packages@browser.wojticore.eu>",
