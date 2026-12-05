@@ -22,6 +22,8 @@ for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(s
       applied="$(grep -Fq 'uBlock0@raymondhill.net.xpi' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
     0004-rose-start-page-and-addon-package.patch)
       applied="$(grep -Fq 'ROSE_START_URL = "https://browser.wojticore.eu/start"' "$SOURCE/browser/modules/AboutNewTab.sys.mjs" && grep -Fq '@RESPATH@/distribution/extensions/*.xpi' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '@RESPATH@/distribution/policies.json' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '"policies.json"' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
+    0005-keep-extensions-panel-open.patch)
+      applied="$(grep -Fq 'Rose Browser keeps the extensions panel available even when all' "$SOURCE/browser/base/content/browser-addons.js" && echo yes || echo no)" ;;
     *) echo "No idempotency check defined for $patch_file" >&2; exit 2 ;;
   esac
   if [[ "$applied" != yes ]]; then

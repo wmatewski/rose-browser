@@ -1,0 +1,28 @@
+--- a/browser/base/content/browser-addons.js
++++ b/browser/base/content/browser-addons.js
+@@ -2734,21 +2734,10 @@
+           return;
+         }
+ 
+-        // The button should directly open `about:addons` when the user does not
+-        // have any active extensions listed in the unified extensions panel,
+-        // and no alternative content is available for display in the panel.
+-        const policies = this.getActivePolicies();
+-        if (
+-          policies.length &&
+-          !this.hasExtensionsInPanel(policies) &&
+-          !this.isPrivateWindowMissingExtensionsWithoutPBMAccess() &&
+-          !(await this.getDisabledExtensionsInfo()).isAnyDisabled
+-        ) {
+-          // This may happen if the user has pinned all of their extensions.
+-          // In that case, the extensions panel is empty.
+-          await BrowserAddonUI.openAddonsMgr("addons://list/extension");
+-          return;
+-        }
++        // Rose Browser keeps the extensions panel available even when all
++        // extension actions are pinned to the toolbar. The panel still provides
++        // its native Manage Extensions entry in that state.
++
+       }
+ 
+       this.blocklistAttentionInfo =

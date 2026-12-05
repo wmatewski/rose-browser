@@ -35,6 +35,8 @@ pref("network.cookie.cookieBehavior", 5);
 pref("network.cookie.cookieBehavior.pbmode", 5);
 pref("browser.tabs.unloadOnLowMemory", true);
 pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+pref("browser.sessionstore.restore_on_demand", true);
+pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("extensions.update.enabled", true);
 pref("extensions.update.autoUpdateDefault", true);
 // Keep Firefox's native unified extensions menu available in the toolbar.
