@@ -52,6 +52,15 @@ if [[ "${ROSE_BOOTSTRAP:-1}" == 1 ]]; then
 fi
 source "$ROOT/build/scripts/ensure-rust.sh" "$SOURCE/Cargo.toml"
 if [[ -n "${CARGO_HOME:-}" ]]; then export PATH="$CARGO_HOME/bin:$PATH"; fi
+# The object cache can retain an old browser.jar locale alias after a branding
+# manifest changes. Rebuild just the chrome jars and their manifests from the
+# current jar.mn files before packaging, without discarding compiled objects.
+OBJECT_DIR="$SOURCE/obj-rose"
+[[ "$CHANNEL" != stable ]] || OBJECT_DIR="$SOURCE/obj-rose-stable"
+CHROME_DIR="$OBJECT_DIR/dist/bin/browser/chrome"
+for generated in browser.jar browser.manifest en-US.jar en-US.manifest; do
+  [[ ! -e "$CHROME_DIR/$generated" ]] || rm "$CHROME_DIR/$generated"
+done
 ./mach build -j "${ROSE_BUILD_JOBS:-2}"
 ./mach package
 if [[ -x "$MOZBUILD_STATE_PATH/sccache/sccache" ]]; then "$MOZBUILD_STATE_PATH/sccache/sccache" --show-stats; fi
