@@ -2,6 +2,6 @@
 [localization] @AB_CD@.jar:
   branding                                          (en-US/**/*.ftl)
 
-@AB_CD@.jar:
+browser.jar:
 % locale branding en-US %locale/branding/
   locale/branding/brand.properties (en-US/brand.properties)
