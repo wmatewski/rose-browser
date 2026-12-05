@@ -128,9 +128,9 @@ jobs:
             find "$RUNNER_TEMP/rose-browser-unpacked" -type f -executable -printf '%P\n' | head -n 40 >&2
             exit 1
           }
-          addon="$RUNNER_TEMP/rose-browser-unpacked/distribution/extensions/uBlock0@raymondhill.net.xpi"
-          [[ -s "$addon" ]] || {
-            echo "Signed uBlock Origin is missing from the packaged browser at $addon" >&2
+          addon="$(find "$RUNNER_TEMP/rose-browser-unpacked" -type f -path '*/distribution/extensions/uBlock0@raymondhill.net.xpi' -print -quit)"
+          [[ -n "$addon" && -s "$addon" ]] || {
+            echo "Signed uBlock Origin is missing from the packaged browser" >&2
             find "$RUNNER_TEMP/rose-browser-unpacked" -path '*/distribution/*' -type f -printf '%P\n' >&2 | head -n 40
             exit 1
           }
