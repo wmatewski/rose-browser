@@ -1,6 +1,7 @@
 const REPOSITORY = "wmatewski/rose-browser";
 const CACHE_TTL_SECONDS = 900;
-const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=3";
+const CACHE_KEY = "https://rose-browser-cache.invalid/releases.json?v=4";
+const REPOSITORY_CACHE_SECONDS = 300;
 
 type ReleaseChannel = "development" | "stable";
 type ReleaseManifest = {
@@ -80,35 +81,87 @@ async function fetchReleases(): Promise<GitHubRelease[]> {
   return Array.isArray(releases) ? releases : [];
 }
 
-async function fetchChannel(
-  releases: GitHubRelease[],
-  channel: ReleaseChannel,
-): Promise<Record<string, unknown> & { available: boolean; version: string | null }> {
-  const candidates = releases
+function sortedChannelReleases(releases: GitHubRelease[], channel: ReleaseChannel): GitHubRelease[] {
+  return releases
     .filter((release) => !release.draft && release.prerelease === (channel === "development"))
     .filter((release) => parseVersion(release.tag_name, channel) !== null)
     .sort((a, b) => compareTags(b.tag_name, a.tag_name, channel));
+}
 
-  for (const release of candidates) {
+async function findReleaseManifest(
+  releases: GitHubRelease[],
+  channel: ReleaseChannel,
+): Promise<{ release: GitHubRelease; info: Record<string, unknown> } | null> {
+  for (const release of sortedChannelReleases(releases, channel)) {
     const asset = release.assets.find((item) => item.name === "rose-release-manifest.json");
     if (!asset) continue;
     try {
       const response = await fetch(asset.browser_download_url, {
-        headers: { Accept: "application/octet-stream", "User-Agent": "Rose-Browser-release-manifest" },
-      });
+        headers: { Accept: "application/octet-stream", "User-Agent": "Rose-Browser-package-repository" },
+        cf: { cacheTtl: REPOSITORY_CACHE_SECONDS, cacheEverything: true },
+      } as RequestInit);
       if (!response.ok) continue;
       const manifest = await response.json() as Partial<ReleaseManifest>;
-      const channelInfo = manifest.channels?.[channel];
-      const version = release.tag_name.replace(/^v/, "");
+      const info = manifest.channels?.[channel] as Record<string, unknown> | undefined;
       if (
         manifest.schemaVersion !== 1 || manifest.architecture !== "x86_64" ||
-        !channelInfo || channelInfo.available !== true || channelInfo.version !== version
+        info?.available !== true || info.version !== release.tag_name.replace(/^v/, "")
       ) continue;
-      return channelInfo;
+      return { release, info };
     } catch {
-      // An incomplete or inaccessible asset never makes a release available.
+      // An incomplete release never becomes the source of package metadata.
     }
   }
+  return null;
+}
+
+async function packageAsset(request: Request, releases: GitHubRelease[]): Promise<Response> {
+  const parts = new URL(request.url).pathname.split("/").filter(Boolean);
+  const [, system, channel, ...relativeParts] = parts;
+  if (
+    parts[0] !== "packages" || !["arch", "debian", "rpm"].includes(system) ||
+    !["development", "stable"].includes(channel) || relativeParts.length === 0 ||
+    relativeParts.some((part) => part === "." || part === "..")
+  ) {
+    return new Response("Not found", { status: 404 });
+  }
+
+  const releaseInfo = await findReleaseManifest(releases, channel as ReleaseChannel);
+  if (!releaseInfo) return new Response("Package repository is not available", { status: 404 });
+  const relativePath = relativeParts.join("/");
+  const assetMap = releaseInfo.info.repositoryAssets as Record<string, string> | undefined;
+  const metadataAsset = assetMap?.[`${system}/${channel}/${relativePath}`];
+  const packageName = relativeParts.at(-1)!;
+  const isPackage = /\.(?:deb|rpm|pkg\.tar\.zst)(?:\.sig)?$/.test(packageName);
+  let asset = metadataAsset
+    ? releaseInfo.release.assets.find((candidate) => candidate.name === metadataAsset)
+    : undefined;
+
+  if (!asset && isPackage) {
+    const candidates = sortedChannelReleases(releases, channel as ReleaseChannel);
+    for (const candidate of candidates) {
+      asset = candidate.assets.find((item) => item.name === packageName);
+      if (asset) break;
+    }
+  }
+  if (!asset) return new Response("Package repository file not found", { status: 404 });
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: asset.browser_download_url,
+      "Cache-Control": isPackage ? "public, max-age=31536000, immutable" : `public, max-age=${REPOSITORY_CACHE_SECONDS}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+async function fetchChannel(
+  releases: GitHubRelease[],
+  channel: ReleaseChannel,
+): Promise<Record<string, unknown> & { available: boolean; version: string | null }> {
+  const found = await findReleaseManifest(releases, channel);
+  if (found) return found.info as Record<string, unknown> & { available: boolean; version: string | null };
   return emptyChannel();
 }
 
@@ -162,6 +215,19 @@ async function cachedManifest(request: Request, env: Env, context: ExecutionCont
 export default {
   async fetch(request: Request, env: Env, context: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/packages/health" && (request.method === "GET" || request.method === "HEAD")) {
+      return new Response(request.method === "HEAD" ? null : "Rose package repository routing is ready\n", {
+        status: 200,
+        headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+      });
+    }
+    if (url.pathname.startsWith("/packages/") && (request.method === "GET" || request.method === "HEAD")) {
+      try {
+        return await packageAsset(request, await fetchReleases());
+      } catch {
+        return new Response("Package repository is temporarily unavailable", { status: 503 });
+      }
+    }
     if (url.pathname === "/releases.json" && (request.method === "GET" || request.method === "HEAD")) {
       const response = await cachedManifest(request, env, context);
       return request.method === "HEAD" ? new Response(null, { status: response.status, headers: response.headers }) : response;

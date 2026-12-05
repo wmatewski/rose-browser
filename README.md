@@ -4,7 +4,7 @@
 
 Rose Browser is an in-progress Linux browser project based on Mozilla Firefox ESR, Gecko and SpiderMonkey. It is intended to prioritize privacy, security, a focused native browser interface and low resource use.
 
-> **Status: early development.** No verified Rose Browser release is published yet. The development workflow publishes an installable build only after the Gecko compile, signed checksums, provenance generation and headless launch check pass. Until then, the installer refuses installation.
+> **Status: early development.** A signed Development browser archive is published after the Gecko build, checksum signature, provenance generation and headless launch check pass. Native package repositories are being prepared; the system installer remains unavailable until their signed indexes are live.
 
 ## Goals
 
@@ -22,7 +22,7 @@ A complete Firefox build needs a supported Linux build environment, significant 
 
 ## Installation
 
-The installer is at <https://browser.wojticore.eu/install.sh>. Once a Development build is published, install it into your user account with `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel development`. This verifies the detached signature over the release checksums before extracting the browser. Stable system package repositories are not published yet.
+The installer is at <https://browser.wojticore.eu/install.sh>. Install the published Development archive into your user account with `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel development`. This verifies the detached signature over the release checksums before extracting the browser. System package repositories are not live yet; Stable packages are also unpublished.
 
 See [Cloudflare deployment status](docs/cloudflare-deploy.md) for the Worker and the GitHub secret needed to enable automatic site deployments.
 

@@ -1,0 +1,145 @@
+name: Sign and publish Linux repositories
+
+on:
+  workflow_run:
+    workflows: [Development build]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Development release tag to package
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: package-repositories-${{ github.event.workflow_run.head_sha || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - name: Resolve release and download its verified browser archive
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -Eeuo pipefail
+          tag="$INPUT_TAG"
+          if [[ "$EVENT_NAME" == workflow_run ]]; then
+            tag="$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName,isPrerelease --limit 100 | python3 -c 'import json,re,sys; items=json.load(sys.stdin); tags=[(tuple(map(int,m.groups())),r["tagName"]) for r in items if r["isPrerelease"] and (m:=re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)-dev\.(\d+)",r["tagName"]))]; print(max(tags)[1] if tags else "")')"
+            if [[ -n "$tag" ]]; then
+              release_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
+              [[ "$release_sha" == "$RUN_SHA" ]] || tag=""
+            fi
+          fi
+          if [[ -z "$tag" ]]; then
+            echo 'No Development release was created by this successful browser build; skipping package publication.'
+            echo 'tag=' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+$ ]] || { echo 'Only Development release tags are accepted' >&2; exit 2; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/rose-packages"
+          health="$(curl --fail --show-error --location https://browser.wojticore.eu/packages/health)" || {
+            echo 'Package routing is not deployed. Configure CLOUDFLARE_API_TOKEN and deploy the landing Worker before publishing repository metadata.' >&2
+            exit 1
+          }
+          [[ "$health" == 'Rose package repository routing is ready' ]] || {
+            echo 'The live Worker does not serve the package repository health response yet.' >&2
+            exit 1
+          }
+          curl --fail --show-error --location https://browser.wojticore.eu/keys/rose-browser-package-signing.asc -o "$RUNNER_TEMP/rose-browser-package-signing-public.asc"
+          public_fingerprint="$(gpg --batch --show-keys --with-colons "$RUNNER_TEMP/rose-browser-package-signing-public.asc" | awk -F: '$1=="fpr" { print $10; exit }')"
+          [[ "$public_fingerprint" == E0802F2598E08974903D686C2F47DFEA7740DC2A ]] || { echo 'Deployed package-signing key does not match the pinned fingerprint' >&2; exit 1; }
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/rose-packages"
+          archive="$(find "$RUNNER_TEMP/rose-packages" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
+          [[ -n "$archive" ]] || { echo 'Release has no browser archive' >&2; exit 1; }
+          (cd "$RUNNER_TEMP/rose-packages" && openssl pkeyutl -verify -rawin -pubin -inkey "$GITHUB_WORKSPACE/distribution/keys/rose-release-signing-public.pem" -in SHA256SUMS -sigfile SHA256SUMS.sig)
+          (cd "$RUNNER_TEMP/rose-packages" && sha256sum --check SHA256SUMS)
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        if: steps.release.outputs.tag != ''
+        with:
+          go-version: '1.27.x'
+      - name: Install package repository tooling
+        if: steps.release.outputs.tag != ''
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends apt-utils dpkg-dev createrepo-c rpm
+      - name: Install pinned nFPM packager
+        if: steps.release.outputs.tag != ''
+        env:
+          GOBIN: ${{ runner.temp }}/go/bin
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.0
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Build signed APT, RPM and Arch packages and repository metadata
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROSE_PACKAGE_SIGNING_KEY_ASC: ${{ secrets.ROSE_PACKAGE_SIGNING_KEY_ASC }}
+          ROSE_PACKAGE_SIGNING_PASSPHRASE: ${{ secrets.ROSE_PACKAGE_SIGNING_PASSPHRASE }}
+          ROSE_RELEASE_SIGNING_KEY_PEM: ${{ secrets.ROSE_RELEASE_SIGNING_KEY_PEM }}
+          OUT: ${{ runner.temp }}/rose-packages
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$ROSE_PACKAGE_SIGNING_KEY_ASC" && -n "$ROSE_PACKAGE_SIGNING_PASSPHRASE" && -n "$ROSE_RELEASE_SIGNING_KEY_PEM" ]] || {
+            echo 'One or more release signing secrets are missing' >&2
+            exit 1
+          }
+          python3 - "$OUT" <<'PY'
+          import pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          for pattern in ("*.deb", "*.rpm", "*.pkg.tar.zst", "*.pkg.tar.zst.sig", "*.sig", "SHA256SUMS", "rose-repo-*", "repository-index.json"):
+              for old in root.glob(pattern):
+                  old.unlink()
+          PY
+          key_file="$RUNNER_TEMP/rose-browser-package-signing.asc"
+          printf '%s\n' "$ROSE_PACKAGE_SIGNING_KEY_ASC" > "$key_file"
+          chmod 600 "$key_file"
+          fingerprint="$(gpg --batch --show-keys --with-colons "$key_file" | awk -F: '$1=="fpr" { print $10; exit }')"
+          [[ "$fingerprint" == E0802F2598E08974903D686C2F47DFEA7740DC2A ]] || { echo 'Package-signing public fingerprint mismatch' >&2; exit 1; }
+          archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
+          ROSE_PACKAGE_SIGNING_KEY_FILE="$key_file" \
+          ROSE_PACKAGE_SIGNING_PASSPHRASE="$ROSE_PACKAGE_SIGNING_PASSPHRASE" \
+            ./packaging/package-linux-release.sh "$archive" "$OUT" "$VERSION" development
+          python3 - "$OUT/rose-release-manifest.json" "$OUT/repository-index.json" <<'PY'
+          import json, pathlib, sys
+          manifest_path, index_path = map(pathlib.Path, sys.argv[1:])
+          manifest = json.loads(manifest_path.read_text())
+          index = json.loads(index_path.read_text())
+          channel = manifest["channels"]["development"]
+          channel["repositories"] = index["repositories"]
+          channel["repositoryAssets"] = index["repositoryAssets"]
+          manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+          (cd "$OUT" && sha256sum -- * > SHA256SUMS)
+          printf '%s\n' "$ROSE_RELEASE_SIGNING_KEY_PEM" > "$RUNNER_TEMP/rose-release-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/rose-release-signing-key.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/rose-release-signing-key.pem" -in "$OUT/SHA256SUMS" -out "$OUT/SHA256SUMS.sig"
+      - name: Publish package files and signed repository metadata
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          OUT: ${{ runner.temp }}/rose-packages
+        run: |
+          set -Eeuo pipefail
+          gh release upload "$TAG" "$OUT"/*.deb "$OUT"/*.rpm "$OUT"/*.pkg.tar.zst "$OUT"/*.pkg.tar.zst.sig "$OUT"/rose-repo-* "$OUT"/repository-index.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "$OUT"/rose-release-manifest.json "$OUT"/SHA256SUMS "$OUT"/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY" --clobber

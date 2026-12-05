@@ -7,7 +7,7 @@ readonly RELEASE_VERIFY_KEY='-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEA/3XJvSlnefso+ypzZbM6TkaAA1gSzbhtIqDSIE0V20I=
 -----END PUBLIC KEY-----'
 # Pin this only to a fingerprint verified independently from the published key.
-readonly TRUSTED_RELEASE_KEY_FINGERPRINT=""
+readonly TRUSTED_RELEASE_KEY_FINGERPRINT="E0802F2598E08974903D686C2F47DFEA7740DC2A"
 SYSTEM=""
 CHANNEL=""
 ASSUME_YES=0
