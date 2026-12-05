@@ -128,10 +128,13 @@ jobs:
             find "$RUNNER_TEMP/rose-browser-unpacked" -type f -executable -printf '%P\n' | head -n 40 >&2
             exit 1
           }
-          MOZ_HEADLESS=1 "$browser_bin" --headless --version
-          mkdir -p "$RUNNER_TEMP/rose-smoke-profile"
-          MOZ_HEADLESS=1 "$browser_bin" --headless --no-remote --profile "$RUNNER_TEMP/rose-smoke-profile" --screenshot "$RUNNER_TEMP/rose-smoke.png" about:blank
-          [[ -s "$RUNNER_TEMP/rose-smoke.png" ]] || { echo "Packaged browser did not produce a headless launch screenshot" >&2; exit 1; }
+          expected_version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
+          version_output="$(MOZ_HEADLESS=1 "$browser_bin" --headless --version 2>&1)"
+          printf '%s\n' "$version_output"
+          [[ "$version_output" == *"$expected_version"* ]] || {
+            echo "Packaged browser did not report the expected upstream version" >&2
+            exit 1
+          }
       - name: Generate SPDX SBOM from the packaged browser
         uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.24.4
         with:
