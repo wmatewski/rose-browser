@@ -44,6 +44,26 @@ if icon is None:
     raise SystemExit("Browser archive has no default128.png icon")
 PY
 
+firefox_esr="$(python3 - "$ROOT/upstream/source.lock" <<'PY_ESR'
+import json, pathlib, sys
+print(json.loads(pathlib.Path(sys.argv[1]).read_text())["version"])
+PY_ESR
+)"
+langpack="$work/langpack-pl.xpi"
+curl --fail --show-error --location --retry 2 "https://releases.mozilla.org/pub/firefox/releases/$firefox_esr/linux-x86_64/xpi/pl.xpi" -o "$langpack"
+python3 - "$langpack" <<'PY_LANGPACK'
+import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    manifest = json.loads(archive.read("manifest.json"))
+    gecko = manifest.get("browser_specific_settings", {}).get("gecko", {})
+    names = {name.lower() for name in archive.namelist()}
+    if manifest.get("langpack_id") != "langpack-pl@firefox.mozilla.org" or gecko.get("id") != "langpack-pl@firefox.mozilla.org":
+        raise SystemExit("Mozilla language pack has an unexpected extension identity.")
+    if "meta-inf/mozilla.rsa" not in names or "meta-inf/mozilla.sf" not in names:
+        raise SystemExit("Mozilla language pack is not signed.")
+PY_LANGPACK
+install -D -m 0644 "$langpack" "$tree/distribution/extensions/langpack-pl@firefox.mozilla.org.xpi"
+
 desktop="$stage/usr/share/applications/$package.desktop"
 if [[ "$CHANNEL" == development ]]; then
   cp "$ROOT/packaging/common/rose-browser-dev.desktop" "$desktop"

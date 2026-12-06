@@ -111,6 +111,9 @@ channel = manifest.get("channels", {}).get(sys.argv[2], {})
 if manifest.get("architecture") != "x86_64" or channel.get("available") is not True:
     raise SystemExit(f"Rose Browser {sys.argv[2]} is not available for x86_64.")
 version = channel.get("version")
+firefox_esr = channel.get("firefoxESR")
+if not isinstance(firefox_esr, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+esr", firefox_esr):
+    raise SystemExit("Release metadata has an invalid Firefox ESR version.")
 if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-dev\.[0-9]+", version):
     raise SystemExit("The channel does not contain a supported signed Development version.")
 base = f"https://github.com/wmatewski/rose-browser/releases/download/v{version}/"
@@ -128,11 +131,12 @@ for key, url in urls.items():
         raise SystemExit(f"Release metadata has an invalid {key}.")
 if not urls["archive_url"].endswith("/" + archive):
     raise SystemExit("Release archive URL and name do not match.")
-pathlib.Path(sys.argv[3]).write_text(json.dumps({"version":version,"archive":archive,**urls}))
+pathlib.Path(sys.argv[3]).write_text(json.dumps({"version":version,"firefox_esr":firefox_esr,"archive":archive,**urls}))
 PY
   RELEASE_INFO="$TEMP_DIR/release.json"
   RELEASE_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$RELEASE_INFO")"
   ARCHIVE_NAME="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive"])' "$RELEASE_INFO")"
+  FIREFOX_ESR="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["firefox_esr"])' "$RELEASE_INFO")"
   ARCHIVE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive_url"])' "$RELEASE_INFO")"
   CHECKSUMS_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["checksums_url"])' "$RELEASE_INFO")"
   SIGNATURE_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["signature_url"])' "$RELEASE_INFO")"
@@ -161,6 +165,28 @@ PY
   tar -xf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR/unpacked" --no-same-owner
   BROWSER_BIN="$(find "$TEMP_DIR/unpacked" -type f \( -name "rose-browser-$CHANNEL" -o -name rose-browser -o -name firefox \) -perm -u+x -print -quit)"
   [[ -n "$BROWSER_BIN" ]] || { error 'signed archive does not contain an executable Rose Browser launcher'; exit 1; }
+  if [[ "$LANGUAGE" == pl ]]; then
+    step 'Downloading the signed Polish Firefox language pack...'
+    LANGPACK_URL="https://releases.mozilla.org/pub/firefox/releases/$FIREFOX_ESR/linux-x86_64/xpi/pl.xpi"
+    curl --fail --show-error --location --retry 2 "${CURL_PROGRESS[@]}" "$LANGPACK_URL" -o "$TEMP_DIR/pl.xpi" || { error 'could not retrieve the Polish Firefox language pack'; exit 1; }
+    python3 - "$TEMP_DIR/pl.xpi" <<'PY_LANGPACK'
+import json, sys, zipfile
+try:
+    with zipfile.ZipFile(sys.argv[1]) as archive:
+        manifest = json.loads(archive.read("manifest.json"))
+        gecko = manifest.get("browser_specific_settings", {}).get("gecko", {})
+        names = {name.lower() for name in archive.namelist()}
+        if manifest.get("langpack_id") != "langpack-pl@firefox.mozilla.org" or gecko.get("id") != "langpack-pl@firefox.mozilla.org":
+            raise SystemExit("Mozilla language pack has an unexpected extension identity.")
+        if "meta-inf/mozilla.rsa" not in names or "meta-inf/mozilla.sf" not in names:
+            raise SystemExit("Mozilla language pack is not signed.")
+except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
+    raise SystemExit(f"Mozilla language pack is invalid: {error}")
+PY_LANGPACK
+    browser_root="$(dirname "$BROWSER_BIN")"
+    mkdir -p "$browser_root/distribution/extensions"
+    install -m 0644 "$TEMP_DIR/pl.xpi" "$browser_root/distribution/extensions/langpack-pl@firefox.mozilla.org.xpi"
+  fi
   mkdir -p "$(dirname "$INSTALL_DIR")" "${XDG_BIN_HOME:-$HOME/.local/bin}" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   [[ ! -e "$INSTALL_DIR" ]] || { error "installation already exists at $INSTALL_DIR"; exit 1; }
   # Set the requested interface locale for newly created profiles.
