@@ -32,9 +32,9 @@ archive, destination, executable, appdir = sys.argv[1:]
 root = pathlib.Path(destination).resolve()
 with tarfile.open(archive, "r:*") as source:
     source.extractall(root, filter="data")
-binary = next((path for name in (executable, "firefox") for path in root.rglob(name) if path.is_file() and path.stat().st_mode & 0o111), None)
+binary = next((path for name in (executable, "rose-browser", "firefox") for path in root.rglob(name) if path.is_file() and path.stat().st_mode & 0o111), None)
 if binary is None:
-    raise SystemExit(f"Browser launcher missing from archive: {executable} or firefox")
+    raise SystemExit(f"Browser launcher missing from archive: {executable}, rose-browser, or firefox")
 launcher = root / "rose-browser-launcher"
 relative_binary = binary.relative_to(root).as_posix()
 launcher.write_text(f"#!/bin/sh\nexec /opt/{appdir}/{relative_binary} \"$@\"\n")
