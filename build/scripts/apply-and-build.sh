@@ -21,9 +21,11 @@ for patch_file in $(python3 -c 'import json,sys; print(" ".join(json.load(open(s
     0003-bundle-signed-ublock-origin.patch)
       applied="$(grep -Fq 'uBlock0@raymondhill.net.xpi' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
     0004-rose-start-page-and-addon-package.patch)
-      applied="$(grep -Fq 'ROSE_START_URL = "https://browser.wojticore.eu/start"' "$SOURCE/browser/modules/AboutNewTab.sys.mjs" && grep -Fq '@RESPATH@/distribution/extensions/*.xpi' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '@RESPATH@/distribution/policies.json' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '"policies.json"' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
+      applied="$(grep -Fq '@RESPATH@/distribution/extensions/*.xpi' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '@RESPATH@/distribution/policies.json' "$SOURCE/browser/installer/package-manifest.in" && grep -Fq '"policies.json"' "$SOURCE/browser/app/distribution/moz.build" && echo yes || echo no)" ;;
     0005-keep-extensions-panel-open.patch)
       applied="$(grep -Fq 'Rose Browser keeps the extensions panel available even when all' "$SOURCE/browser/base/content/browser-addons.js" && echo yes || echo no)" ;;
+    0006-native-new-tab.patch)
+      applied="$(if grep -Fq 'ROSE_START_URL = "https://browser.wojticore.eu/start"' "$SOURCE/browser/modules/AboutNewTab.sys.mjs"; then echo no; else echo yes; fi)" ;;
     *) echo "No idempotency check defined for $patch_file" >&2; exit 2 ;;
   esac
   if [[ "$applied" != yes ]]; then
@@ -57,15 +59,6 @@ if [[ "${ROSE_BOOTSTRAP:-1}" == 1 ]]; then
 fi
 source "$ROOT/build/scripts/ensure-rust.sh" "$SOURCE/Cargo.toml"
 if [[ -n "${CARGO_HOME:-}" ]]; then export PATH="$CARGO_HOME/bin:$PATH"; fi
-# The object cache can retain an old browser.jar locale alias after a branding
-# manifest changes. Rebuild just the chrome jars and their manifests from the
-# current jar.mn files before packaging, without discarding compiled objects.
-OBJECT_DIR="$SOURCE/obj-rose"
-[[ "$CHANNEL" != stable ]] || OBJECT_DIR="$SOURCE/obj-rose-stable"
-CHROME_DIR="$OBJECT_DIR/dist/bin/browser/chrome"
-for generated in browser.jar browser.manifest en-US.jar en-US.manifest; do
-  [[ ! -e "$CHROME_DIR/$generated" ]] || rm "$CHROME_DIR/$generated"
-done
 ./mach build -j "${ROSE_BUILD_JOBS:-2}"
 ./mach package
 if [[ -x "$MOZBUILD_STATE_PATH/sccache/sccache" ]]; then "$MOZBUILD_STATE_PATH/sccache/sccache" --show-stats; fi

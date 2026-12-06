@@ -16,6 +16,7 @@
     "0002-rose-application-identity.patch",
     "0003-bundle-signed-ublock-origin.patch",
     "0004-rose-start-page-and-addon-package.patch",
-    "0005-keep-extensions-panel-open.patch"
+    "0005-keep-extensions-panel-open.patch",
+    "0006-native-new-tab.patch"
   ]
 }

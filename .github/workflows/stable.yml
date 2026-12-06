@@ -5,19 +5,25 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing v* release tag to validate and publish
+        description: Stable version tag to build and publish (for example v1.0.0)
         required: true
         type: string
 permissions:
-  contents: read
+  contents: write
+  id-token: write
+  attestations: write
 concurrency:
-  group: stable-release
+  group: stable-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  release-gate:
+  build:
+    if: ${{ !contains(github.ref, '-dev.') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Require authorized owner or administrator
         env:
           GH_TOKEN: ${{ github.token }}
@@ -27,7 +33,170 @@ jobs:
           if [[ "$ACTOR" == "wmatewski" ]]; then exit 0; fi
           permission="$(gh api "repos/$REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)"
           [[ "$permission" == admin ]] || { echo "Stable release requires owner/admin (actor permission: $permission)"; exit 1; }
-      - name: Refuse publication until signed release pipeline is configured
+      - name: Validate stable tag
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          echo "Stable publication is gated until build, signature, SBOM, provenance and package-repository publication are validated." >&2
-          exit 1
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid stable version tag: $TAG" >&2; exit 2; }
+          echo "ROSE_VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "ROSE_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "ROSE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - id: cache-path
+        name: Resolve Gecko object directory for the cache
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
+          echo "object_dir=.cache/upstream/firefox-${version%esr}/obj-rose-stable" >> "$GITHUB_OUTPUT"
+      - id: cache-key
+        name: Resolve Gecko build cache key
+        env:
+          CACHE_KEY: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'upstream/patches/**', 'build/mozconfig', 'build/scripts/**', 'distribution/addons.lock.json') }}
+        run: echo "key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
+      - name: Restore Gecko build checkpoint
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cache-path.outputs.object_dir }}
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: ${{ steps.cache-key.outputs.key }}-stable-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ steps.cache-key.outputs.key }}-stable-
+            ${{ steps.cache-key.outputs.key }}-
+            rose-gecko-${{ runner.os }}-
+      - name: Add temporary swap for Gecko linking
+        run: |
+          sudo fallocate -l 8G /swapfile-rose-browser
+          sudo chmod 600 /swapfile-rose-browser
+          sudo mkswap /swapfile-rose-browser
+          sudo swapon /swapfile-rose-browser
+          free -h
+      - name: Verify and prepare pinned Mozilla source
+        run: ./build/scripts/fetch-upstream.sh
+      - name: Build Stable browser
+        env:
+          ROSE_CHANNEL: stable
+          ROSE_BUILD_JOBS: 1
+        run: ./build/scripts/apply-and-build.sh
+      - name: Verify packaged browser and create checksums
+        env:
+          OUT: ${{ runner.temp }}/rose-browser-stable
+          SOURCE_DIR: ${{ github.workspace }}/.cache/upstream/firefox-153.8.0
+        run: |
+          set -Eeuo pipefail
+          dist="$SOURCE_DIR/obj-rose-stable/dist"
+          mkdir -p "$OUT"
+          compgen -G "$dist/*.tar.*" >/dev/null || { echo "No browser archive found in $dist" >&2; exit 1; }
+          cp "$dist"/*.tar.* "$OUT/"
+          python3 - "$OUT/build-info.json" <<'PY'
+          import json, os, pathlib, sys
+          lock = json.loads(pathlib.Path("upstream/source.lock").read_text())
+          data = {
+              "channel": "stable",
+              "version": os.environ["ROSE_VERSION"],
+              "source_commit": lock["source_commit"],
+              "source_version": lock["version"],
+              "rose_commit": os.environ["ROSE_COMMIT"],
+              "architecture": "x86_64",
+          }
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(data, indent=2) + "\n")
+          PY
+          mkdir -p "$RUNNER_TEMP/rose-browser-unpacked"
+          archive="$(find "$OUT" -maxdepth 1 -type f -name '*.tar.*' -print -quit)"
+          tar -xf "$archive" -C "$RUNNER_TEMP/rose-browser-unpacked" --no-same-owner
+          app_name="$(sed -n 's/^MOZ_APP_NAME="\([^"]*\)"/\1/p' browser/branding/rose/configure.sh)"
+          browser_bin="$(find "$RUNNER_TEMP/rose-browser-unpacked" \( -type f -o -type l \) -executable \( -name "$app_name" -o -name firefox \) -print -quit)"
+          [[ -n "$browser_bin" ]] || { echo "Browser launcher '$app_name' missing from package" >&2; exit 1; }
+          addon="$(find "$RUNNER_TEMP/rose-browser-unpacked" -type f -path '*/distribution/extensions/uBlock0@raymondhill.net.xpi' -print -quit)"
+          [[ -n "$addon" && -s "$addon" ]] || { echo 'Signed uBlock Origin is missing from the package' >&2; exit 1; }
+          python3 - "$addon" <<'PY'
+          import json, pathlib, sys, zipfile
+          with zipfile.ZipFile(pathlib.Path(sys.argv[1])) as xpi:
+              manifest = json.loads(xpi.read("manifest.json"))
+              if manifest.get("browser_specific_settings", {}).get("gecko", {}).get("id") != "uBlock0@raymondhill.net":
+                  raise SystemExit("Unexpected bundled extension ID")
+              if not {"META-INF/mozilla.rsa", "META-INF/mozilla.sf"}.issubset(xpi.namelist()):
+                  raise SystemExit("Bundled uBlock Origin is not Mozilla-signed")
+          PY
+          expected_version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
+          version_output="$(MOZ_HEADLESS=1 "$browser_bin" --headless --version 2>&1)"
+          printf '%s\n' "$version_output"
+          [[ "$version_output" == *"$expected_version"* ]] || { echo 'Packaged browser has an unexpected upstream version' >&2; exit 1; }
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@f325610c9f50a54015d37c8d16cb3b0e2c8f4de0 # v0.24.4
+        with:
+          path: ${{ runner.temp }}/rose-browser-unpacked
+          format: spdx-json
+          output-file: ${{ runner.temp }}/rose-browser-stable/rose-browser.spdx.json
+          syft-version: v1.57.2
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Attest browser archive and SBOM
+        id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/rose-browser-stable/*
+      - name: Sign checksums and write release manifest
+        env:
+          OUT: ${{ runner.temp }}/rose-browser-stable
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          ROSE_RELEASE_SIGNING_KEY_PEM: ${{ secrets.ROSE_RELEASE_SIGNING_KEY_PEM }}
+        run: |
+          set -Eeuo pipefail
+          [[ -n "$ROSE_RELEASE_SIGNING_KEY_PEM" ]] || { echo 'Stable release signing key is missing' >&2; exit 1; }
+          cp "$PROVENANCE_BUNDLE" "$OUT/rose-browser.provenance.sigstore.json"
+          (cd "$OUT" && sha256sum ./*.tar.* build-info.json rose-browser.spdx.json rose-browser.provenance.sigstore.json > SHA256SUMS)
+          printf '%s\n' "$ROSE_RELEASE_SIGNING_KEY_PEM" > "$RUNNER_TEMP/rose-release-signing-key.pem"
+          chmod 600 "$RUNNER_TEMP/rose-release-signing-key.pem"
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/rose-release-signing-key.pem" -in "$OUT/SHA256SUMS" -out "$OUT/SHA256SUMS.sig"
+          python3 - "$OUT/rose-release-manifest.json" <<'PY'
+          import json, os, pathlib, sys
+          out = pathlib.Path(sys.argv[1])
+          archive = next(path.name for path in out.parent.glob("*.tar.*"))
+          tag = os.environ["ROSE_TAG"]
+          base = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{tag}"
+          asset = lambda name: f"{base}/{name}"
+          lock = json.loads(pathlib.Path("upstream/source.lock").read_text())
+          release = {
+              "schemaVersion": 1,
+              "generatedAt": None,
+              "architecture": "x86_64",
+              "channels": {
+                  "development": {"available": False, "version": None},
+                  "stable": {
+                      "available": True,
+                      "version": os.environ["ROSE_VERSION"],
+                      "firefoxESR": lock["version"],
+                      "publishedAt": None,
+                      "packages": {"archive": {"name": archive, "url": asset(archive)}},
+                      "checksums": {"sha256": asset("SHA256SUMS")},
+                      "signatures": {"sha256": asset("SHA256SUMS.sig")},
+                      "sbom": asset("rose-browser.spdx.json"),
+                      "provenance": asset("rose-browser.provenance.sigstore.json"),
+                      "repositories": {},
+                  },
+              },
+          }
+          out.write_text(json.dumps(release, indent=2) + "\n")
+          PY
+      - name: Publish Stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/rose-browser-stable
+        run: |
+          gh release create "$ROSE_TAG" "$OUT"/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$ROSE_COMMIT" \
+            --title "Rose Browser $ROSE_VERSION" \
+            --notes "Stable release for commit $ROSE_COMMIT. Verify SHA256SUMS.sig before installation."
+      - name: Save Gecko build checkpoint
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ steps.cache-path.outputs.object_dir }}
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: ${{ steps.cache-key.outputs.key }}-stable-${{ github.run_id }}-${{ github.run_attempt }}

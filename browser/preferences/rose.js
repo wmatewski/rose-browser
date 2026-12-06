@@ -40,7 +40,7 @@ pref("privacy.globalprivacycontrol.enabled", true);
 pref("network.cookie.cookieBehavior", 5);
 pref("network.cookie.cookieBehavior.pbmode", 5);
 pref("browser.tabs.unloadOnLowMemory", true);
-pref("browser.tabs.min_inactive_duration_before_unload", 600000);
+pref("browser.tabs.min_inactive_duration_before_unload", 300000);
 pref("browser.sessionstore.restore_on_demand", true);
 pref("browser.sessionstore.restore_pinned_tabs_on_demand", true);
 pref("extensions.update.enabled", true);
@@ -48,7 +48,7 @@ pref("extensions.update.autoUpdateDefault", true);
 // Keep Firefox's native unified extensions menu available in the toolbar.
 pref("extensions.unifiedExtensions.button.always_visible", true);
 pref("sidebar.revamp", true);
-pref("sidebar.verticalTabs", true);
+pref("sidebar.verticalTabs", false);
 pref("browser.tabs.groups.enabled", true);
 pref("browser.uidensity", 1);
 pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
@@ -58,3 +58,8 @@ pref("browser.shell.checkDefaultBrowser", false);
 pref("browser.newtabpage.activity-stream.feeds.topsites", true);
 pref("browser.newtabpage.activity-stream.feeds.section.highlights", false);
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false);
+
+pref("browser.newtabpage.activity-stream.newtabWallpapers.enabled", true);
+pref("browser.newtabpage.activity-stream.newtabWallpapers.user.enabled", true);
+pref("browser.newtabpage.activity-stream.newtabWallpapers.initialWallpaper", "f81d9d10-7f90-4d1d-ae2e-8d49e1cf993a");
+pref("browser.newtabpage.activity-stream.showSearch", true);

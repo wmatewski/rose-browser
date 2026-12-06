@@ -34,7 +34,7 @@ jobs:
           base="$BEFORE"
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="$(git rev-list --max-count=2 HEAD | tail -n1)"; fi
           changed="$(git diff --name-only "$base" HEAD)"
-          if grep -Eq '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.config$|moz\.build$|\.github/workflows/development\.yml$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
+          if grep -Eq '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.config$|moz\.build$|\.github/workflows/(development|stable)\.yml$)' <<<"$changed"; then echo 'browser=true' >> "$GITHUB_OUTPUT"; else echo 'browser=false' >> "$GITHUB_OUTPUT"; fi
   build:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
@@ -62,7 +62,7 @@ jobs:
       - id: cache-key
         name: Resolve Gecko build cache key
         env:
-          CACHE_KEY: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'upstream/patches/**', 'build/mozconfig', 'build/scripts/**', 'browser/**', 'distribution/addons.lock.json') }}
+          CACHE_KEY: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'upstream/patches/**', 'build/mozconfig', 'build/scripts/**', 'distribution/addons.lock.json') }}
         run: echo "key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
       - name: Restore Gecko build checkpoint
         id: build-cache

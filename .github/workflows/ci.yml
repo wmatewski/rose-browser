@@ -32,7 +32,7 @@ jobs:
           if [[ -z "$base" || "$base" =~ ^0+$ ]]; then base="$(git rev-list --max-count=2 HEAD | tail -n1)"; fi
           changed="$(git diff --name-only "$base" HEAD || true)"
           has() { grep -Eq "$1" <<<"$changed"; }
-          echo "browser=$(has '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.build$|\.mozconfig$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "browser=$(has '^(browser/|upstream/|build/|distribution/addons\.lock\.json$|moz\.build$|\.mozconfig$|\.github/workflows/(stable|development|ci)\.yml$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "website=$(has '^(landingpage/|installer/|build/worker/)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "installer=$(has '^(installer/|distribution/|tests/test_installer\.sh$)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "packaging=$(has '^(packaging/|distribution/addons\.lock\.json|tests/test_versioning.py)' && echo true || echo false)" >> "$GITHUB_OUTPUT"
@@ -49,12 +49,45 @@ jobs:
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: cache-path
+        name: Resolve Gecko object directory for the cache
+        run: |
+          version="$(python3 -c 'import json; print(json.load(open("upstream/source.lock"))["version"])')"
+          echo "object_dir=.cache/upstream/firefox-${version%esr}/obj-rose" >> "$GITHUB_OUTPUT"
+      - id: cache-key
+        name: Resolve Gecko build cache key
+        env:
+          CACHE_KEY: rose-gecko-${{ runner.os }}-${{ hashFiles('upstream/source.lock', 'upstream/patches/**', 'build/mozconfig', 'build/scripts/**', 'distribution/addons.lock.json') }}
+        run: echo "key=$CACHE_KEY" >> "$GITHUB_OUTPUT"
+      - name: Restore Gecko build checkpoint
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.cache-path.outputs.object_dir }}
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: ${{ steps.cache-key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ steps.cache-key.outputs.key }}-
+            rose-gecko-${{ runner.os }}-
       - name: Report runner capacity
         run: free -h; df -h; nproc
       - name: Fetch and verify pinned upstream
         run: ./build/scripts/fetch-upstream.sh
       - name: Build browser
         run: ./build/scripts/apply-and-build.sh
+      - name: Save Gecko build checkpoint
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ steps.cache-path.outputs.object_dir }}
+            .cache/mozbuild
+            .cache/rust
+            .cache/sccache
+          key: ${{ steps.cache-key.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
   installer:
     needs: changes
     if: needs.changes.outputs.installer == 'true' || github.event_name == 'workflow_dispatch'

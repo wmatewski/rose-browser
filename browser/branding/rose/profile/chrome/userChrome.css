@@ -57,6 +57,12 @@
 #nav-bar toolbarbutton:hover,
 #TabsToolbar toolbarbutton:hover {
   background: var(--toolbarbutton-hover-background) !important;
+  transform: translateY(-1px);
+}
+
+#nav-bar toolbarbutton:active,
+#TabsToolbar toolbarbutton:active {
+  transform: translateY(0) scale(.96);
 }
 
 #nav-bar toolbarbutton:active {
@@ -74,10 +80,18 @@
   color: var(--rose-text) !important;
 }
 
+#tabbrowser-tabs .tabbrowser-tab:hover .tab-background {
+  transform: translateY(-1px);
+}
+
+#tabbrowser-tabs .tabbrowser-tab:active .tab-background {
+  transform: translateY(0);
+}
+
 #tabbrowser-tabs .tabbrowser-tab .tab-background {
   border-radius: 9px !important;
   border: 1px solid transparent !important;
-  transition: background-color 150ms ease, border-color 150ms ease !important;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease !important;
 }
 
 #tabbrowser-tabs .tabbrowser-tab[visuallyselected="true"] {
@@ -154,23 +168,11 @@ sidebar-main {
 }
 
 panel,
-menupopup,
 .panel-arrowcontent {
   color: var(--rose-text) !important;
   background: var(--rose-surface) !important;
   border-color: var(--rose-border) !important;
   border-radius: 12px !important;
-}
-
-menupopup menuitem,
-menupopup menu {
-  border-radius: 7px !important;
-  margin-inline: 4px !important;
-}
-
-menupopup menuitem:hover,
-menupopup menu:hover {
-  background: var(--rose-surface-raised) !important;
 }
 
 #appMenu-popup .panel-subview-body,

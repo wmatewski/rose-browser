@@ -1,0 +1,30 @@
+diff --git a/browser/modules/AboutNewTab.sys.mjs b/browser/modules/AboutNewTab.sys.mjs
+--- a/browser/modules/AboutNewTab.sys.mjs
++++ b/browser/modules/AboutNewTab.sys.mjs
+@@ -19,7 +19,6 @@
+ });
+ 
+ const ABOUT_URL = "about:newtab";
+-const ROSE_START_URL = "https://browser.wojticore.eu/start";
+ const PREF_ACTIVITY_STREAM_DEBUG = "browser.newtabpage.activity-stream.debug";
+ // AboutHomeStartupCache needs us in "quit-application", so stay alive longer.
+ // TODO: We could better have a shared async shutdown blocker?
+@@ -45,7 +44,7 @@ export const AboutNewTab = {
+   _cachedTopSites: null,
+ 
+-  _newTabURL: ROSE_START_URL,
+-  _newTabURLOverridden: true,
++  _newTabURL: ABOUT_URL,
++  _newTabURLOverridden: false,
+ 
+   /**
+    * init - Initializes an instance of Activity Stream if one doesn't exist already.
+@@ -170,6 +169,6 @@ export const AboutNewTab = {
+   resetNewTabURL() {
+-    this._newTabURLOverridden = true;
+-    this._newTabURL = ROSE_START_URL;
++    this._newTabURLOverridden = false;
++    this._newTabURL = ABOUT_URL;
+     this.toggleActivityStream(true, true);
+     this.notifyChange();
+   },
