@@ -57,8 +57,8 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     manifest = json.loads(archive.read("manifest.json"))
     gecko = manifest.get("browser_specific_settings", {}).get("gecko", {})
     names = {name.lower() for name in archive.namelist()}
-    if manifest.get("langpack_id") != "langpack-pl@firefox.mozilla.org" or gecko.get("id") != "langpack-pl@firefox.mozilla.org":
-        raise SystemExit("Mozilla language pack has an unexpected extension identity.")
+    if manifest.get("langpack_id") != "pl" or gecko.get("id") != "langpack-pl@firefox.mozilla.org":
+        raise SystemExit("Mozilla language pack has an unexpected locale or extension identity.")
     if "meta-inf/mozilla.rsa" not in names or "meta-inf/mozilla.sf" not in names:
         raise SystemExit("Mozilla language pack is not signed.")
 PY_LANGPACK
