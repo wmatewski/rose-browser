@@ -12,6 +12,7 @@ pref("browser.preferences.moreFromMozilla", false);
 pref("browser.tabs.firefox-view", false);
 pref("browser.toolbars.bookmarks.visibility", "never");
 pref("identity.fxaccounts.enabled", false);
+pref("intl.locale.requested", "en-US");
 pref("browser.aboutwelcome.enabled", false);
 pref("browser.ml.chat.enabled", false);
 pref("browser.ml.chat.menu", false);
