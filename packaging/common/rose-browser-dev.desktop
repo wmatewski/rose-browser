@@ -6,6 +6,7 @@ GenericName=Web Browser
 Comment=Privacy-focused Gecko browser (Development)
 Exec=rose-browser-dev %u
 Icon=rose-browser-dev
+StartupWMClass=rose-browser
 Terminal=false
 StartupNotify=true
 StartupWMClass=rose-browser-dev

@@ -9,10 +9,10 @@ ac_add_options --enable-strip
 ac_add_options --with-branding=browser/branding/rose
 ROSE_CHANNEL="${ROSE_CHANNEL:-development}"
 if [ "$ROSE_CHANNEL" = "stable" ]; then
-  ac_add_options --with-app-name=rose-browser-stable
+  ac_add_options --with-app-name=rose-browser
   mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rose-stable
 else
-  ac_add_options --with-app-name=rose-browser-development
+  ac_add_options --with-app-name=rose-browser
   mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-rose
 fi
 ac_add_options --with-ccache=sccache

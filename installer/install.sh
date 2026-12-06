@@ -10,8 +10,7 @@ MCowBQYDK2VwAyEA/3XJvSlnefso+ypzZbM6TkaAA1gSzbhtIqDSIE0V20I=
 readonly TRUSTED_RELEASE_KEY_FINGERPRINT="E0802F2598E08974903D686C2F47DFEA7740DC2A"
 SYSTEM=""
 CHANNEL=""
-ASSUME_YES=0
-DRY_RUN=0
+LANGUAGE=""
 ALLOW_ARCH_FULL_UPGRADE=0
 USER_INSTALL=0
 TEMP_DIR=""
@@ -47,29 +46,21 @@ usage() {
 Rose Browser Linux installer
 
 Usage: install.sh [options]
-  --system cachyos|arch|debian|ubuntu|fedora  Select a supported package family
-  --channel stable|development Select the release channel
-  --user-install              Install a signed build into this user account
-  --yes                        Skip interactive selection/confirmation
-  --dry-run                    Show the plan without changing the system
-  --allow-system-upgrade       Permit pacman -Syu when installing on Arch
+  --channel stable|development  Select the release channel
+  --language pl|en              Set the browser language (Polish or English)
   --help                       Show this help
   --version                    Show installer version
 
-Without --system, the installer detects the distribution and asks to confirm.
-Without --channel, it asks which channel to install. It never substitutes an
-unavailable channel. --user-install needs --channel and does not require root.
+The installer detects your Linux distribution automatically. Without
+--channel it asks which release channel to install. Without --language it asks
+"English or Polish?". It never substitutes an unavailable release channel.
 HELP
 }
 
 while (($#)); do
   case "$1" in
-    --system) (($# >= 2)) || { error '--system requires cachyos, arch, debian, ubuntu or fedora'; exit 2; }; SYSTEM="$2"; shift 2 ;;
     --channel) (($# >= 2)) || { error '--channel requires stable or development'; exit 2; }; CHANNEL="$2"; shift 2 ;;
-    --user-install) USER_INSTALL=1; shift ;;
-    --yes) ASSUME_YES=1; shift ;;
-    --dry-run) DRY_RUN=1; shift ;;
-    --allow-system-upgrade) ALLOW_ARCH_FULL_UPGRADE=1; shift ;;
+    --language) (($# >= 2)) || { error '--language requires pl or en'; exit 2; }; LANGUAGE="$2"; shift 2 ;;
     --help|-h) usage; exit 0 ;;
     --version) printf '%s\n' "$INSTALLER_VERSION"; exit 0 ;;
     *) error "unknown option: $1"; usage >&2; exit 2 ;;
@@ -95,8 +86,8 @@ detect_system() {
   esac
 }
 ask() {
-  local prompt="$1" answer=""
-  [[ -r /dev/tty && -w /dev/tty ]] || { error "cannot ask interactively; pass $2 explicitly"; return 2; }
+  local prompt="$1" hint="${2:-an interactive terminal}" answer=""
+  [[ -r /dev/tty && -w /dev/tty ]] || { error "cannot ask interactively; $hint"; return 2; }
   printf '%s ' "$prompt" > /dev/tty
   IFS= read -r answer < /dev/tty || return 2
   printf '%s' "$answer"
@@ -104,7 +95,6 @@ ask() {
 
 install_user_release() {
   [[ "$USER_INSTALL" -eq 1 ]] || return 1
-  [[ -z "$SYSTEM" ]] || { error '--user-install cannot be combined with --system'; exit 2; }
   command -v curl >/dev/null 2>&1 || { error 'curl is required'; exit 1; }
   command -v openssl >/dev/null 2>&1 || { error 'openssl is required'; exit 1; }
   command -v tar >/dev/null 2>&1 || { error 'tar is required'; exit 1; }
@@ -166,10 +156,6 @@ PY
   step 'Verifying the downloaded browser archive...'
   printf '%s  %s\n' "$ARCHIVE_HASH" "$TEMP_DIR/$ARCHIVE_NAME" | sha256sum --check --status - || { error 'browser archive checksum mismatch; no changes were made'; exit 1; }
   INSTALL_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rose-browser/$CHANNEL/$RELEASE_VERSION"
-  if [[ "$DRY_RUN" -eq 1 ]]; then
-    info "Verified Rose Browser $RELEASE_VERSION. Would install it for this user at $INSTALL_DIR."
-    return 0
-  fi
   step 'Unpacking browser files...'
   mkdir -p "$TEMP_DIR/unpacked"
   tar -xf "$TEMP_DIR/$ARCHIVE_NAME" -C "$TEMP_DIR/unpacked" --no-same-owner
@@ -177,6 +163,10 @@ PY
   [[ -n "$BROWSER_BIN" ]] || { error 'signed archive does not contain an executable Rose Browser launcher'; exit 1; }
   mkdir -p "$(dirname "$INSTALL_DIR")" "${XDG_BIN_HOME:-$HOME/.local/bin}" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
   [[ ! -e "$INSTALL_DIR" ]] || { error "installation already exists at $INSTALL_DIR"; exit 1; }
+  # Set the requested interface locale for newly created profiles.
+  browser_root="$(dirname "$BROWSER_BIN")"
+  mkdir -p "$browser_root/defaults/pref"
+  printf 'pref("intl.locale.requested", "%s");\n' "$LANGUAGE" > "$browser_root/defaults/pref/rose-locale.js"
   mv "$TEMP_DIR/unpacked" "$INSTALL_DIR"
   BROWSER_BIN="${BROWSER_BIN#"$TEMP_DIR/unpacked"}"
   BROWSER_BIN="$INSTALL_DIR$BROWSER_BIN"
@@ -190,10 +180,10 @@ PY
   fi
   step 'Adding Rose Browser to your applications menu...'
   ln -sfn "$BROWSER_BIN" "$LAUNCHER"
-  python3 - "$BROWSER_BIN" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/rose-browser-$CHANNEL.desktop" "$CHANNEL" <<'PY_DESKTOP'
+  python3 - "$BROWSER_BIN" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/rose-browser-$CHANNEL.desktop" "$CHANNEL" "$LANGUAGE" <<'PY_DESKTOP'
 from pathlib import Path
 import sys
-binary, desktop, channel = sys.argv[1:]
+binary, desktop, channel, language = sys.argv[1:]
 def quote(value):
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("\n", "") + '"'
 icon = str(Path(binary).parent / "browser/chrome/icons/default/default128.png")
@@ -203,7 +193,7 @@ lines = [
     "Type=Application",
     f"Name=Rose Browser ({channel.title()})",
     "GenericName=Web Browser",
-    f"Exec={quote(binary)} %u",
+    f"Exec={quote(binary)} -UILocale {language} %u",
     f"TryExec={binary}",
     f"Icon={icon}",
     "Terminal=false",
@@ -226,16 +216,17 @@ PY_DESKTOP
   info "Installed Rose Browser $RELEASE_VERSION. Launch it with $LAUNCHER or from your applications menu."
 }
 
-if [[ -z "$SYSTEM" ]]; then
-  if [[ "$USER_INSTALL" -eq 1 ]]; then
-    [[ -n "$CHANNEL" ]] || { error '--user-install requires --channel'; exit 2; }
-  else
-  SYSTEM="$(detect_system)" || { error 'unsupported or unknown Linux distribution; use --system cachyos, arch, debian, ubuntu or fedora'; exit 2; }
-  [[ "$ASSUME_YES" -eq 0 ]] || { error '--yes requires explicit --system and --channel options'; exit 2; }
-  answer="$(ask "Detected package family '$SYSTEM'. Continue? [y/N]" --system)" || exit $?
-  [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || { info 'Installation cancelled.'; exit 0; }
-  fi
+if [[ -z "$CHANNEL" ]]; then
+  CHANNEL="$(ask 'Choose channel (stable/development):' --channel)" || exit $?
 fi
+case "$CHANNEL" in stable|development) ;; *) error "unsupported channel: $CHANNEL"; exit 2 ;; esac
+if [[ -z "$LANGUAGE" ]]; then
+  answer="$(ask 'Choose language (English or Polish):' --language)" || exit $?
+  case "${answer,,}" in en|english) LANGUAGE=en ;; pl|polish|polski|polskie) LANGUAGE=pl ;; *) error 'language must be English or Polish'; exit 2 ;; esac
+fi
+case "$LANGUAGE" in pl|en) ;; *) error 'language must be pl or en'; exit 2 ;; esac
+SYSTEM="$(detect_system)" || { error 'unsupported or unknown Linux distribution'; exit 2; }
+if [[ "$CHANNEL" == development ]]; then USER_INSTALL=1; fi
 if [[ "$USER_INSTALL" -eq 1 ]]; then
   case "$CHANNEL" in stable|development) ;; *) error "unsupported channel: $CHANNEL"; exit 2 ;; esac
   install_user_release
@@ -244,7 +235,6 @@ fi
 case "$SYSTEM" in cachyos) SYSTEM=arch ;; ubuntu) SYSTEM=debian ;; esac
 case "$SYSTEM" in arch|debian|fedora) ;; *) error "unsupported system family: $SYSTEM"; exit 2 ;; esac
 if [[ -z "$CHANNEL" ]]; then
-  [[ "$ASSUME_YES" -eq 0 ]] || { error '--yes requires an explicit --channel'; exit 2; }
   CHANNEL="$(ask 'Choose channel (stable/development):' --channel)" || exit $?
 fi
 case "$CHANNEL" in stable|development) ;; *) error "unsupported channel: $CHANNEL"; exit 2 ;; esac
@@ -268,7 +258,7 @@ if not isinstance(r,dict) or not r.get("url") or not r.get("keyUrl") or not r.ge
 PY
 then
   if [[ "$CHANNEL" == development ]]; then
-    error 'Development is currently a signed per-user install. Run: curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel development'
+    error 'Development is currently a signed per-user install. Run: curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --channel development'
   else
     error 'signed system repository metadata is unavailable; no changes were made'
   fi
@@ -294,15 +284,10 @@ ACTUAL_FINGERPRINT="$(gpg --batch --with-colons --show-keys "$TEMP_DIR/rose-rele
 
 PACKAGE="rose-browser"
 [[ "$CHANNEL" != development ]] || PACKAGE="rose-browser-dev"
-if [[ "$SYSTEM" == arch && "$DRY_RUN" -eq 0 && "$ALLOW_ARCH_FULL_UPGRADE" -ne 1 ]]; then
-  if [[ "$ASSUME_YES" -eq 1 ]]; then error 'Arch requires a full system upgrade; pass --allow-system-upgrade to authorize it'; exit 2; fi
-  answer="$(ask 'Arch repository synchronization requires a full system upgrade (pacman -Syu). Continue? [y/N]' --allow-system-upgrade)" || exit $?
+if [[ "$SYSTEM" == arch && "$ALLOW_ARCH_FULL_UPGRADE" -ne 1 ]]; then
+  answer="$(ask 'Arch repository synchronization requires a full system upgrade (pacman -Syu). Continue? [y/N]' 'this step needs an interactive terminal')" || exit $?
   [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]] || { info 'Installation cancelled.'; exit 0; }
   ALLOW_ARCH_FULL_UPGRADE=1
-fi
-if [[ "$DRY_RUN" -eq 1 ]]; then
-  info "Would configure signed $SYSTEM repository $REPO_URL and install $PACKAGE."
-  exit 0
 fi
 step "Installing Rose Browser $CHANNEL through the signed $SYSTEM repository..."
 sudo -v
@@ -368,4 +353,24 @@ PY_PACMAN
     sudo pacman -Syu --needed --noconfirm "$PACKAGE"
     ;;
 esac
+# Store a per-user desktop override so the selected locale applies on launch.
+applications_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+mkdir -p "$applications_dir"
+python3 - "$PACKAGE" "$LANGUAGE" "$applications_dir/$PACKAGE.desktop" <<'PY_LOCALE_DESKTOP'
+from pathlib import Path
+import sys
+package, language, destination = sys.argv[1:]
+binary = "/usr/bin/" + package
+name = "Rose Browser Development" if package.endswith("-dev") else "Rose Browser"
+lines = [
+    "[Desktop Entry]", "Version=1.0", "Type=Application", f"Name={name}",
+    "GenericName=Web Browser", f"Exec={binary} -UILocale {language} %u",
+    f"TryExec={binary}", f"Icon={package}", "StartupWMClass=rose-browser",
+    "Terminal=false", "Categories=Network;WebBrowser;",
+    "Keywords=rose;browser;internet;web;",
+    "MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;", "",
+]
+Path(destination).write_text("\n".join(lines))
+PY_LOCALE_DESKTOP
+if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$applications_dir" >/dev/null 2>&1 || true; fi
 info "Rose Browser $CHANNEL installation completed. Launch with $PACKAGE."

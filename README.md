@@ -22,7 +22,7 @@ A complete Firefox build needs a supported Linux build environment, significant 
 
 ## Installation
 
-The installer is at <https://browser.wojticore.eu/install.sh>. Install the published Development archive into your user account with `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --user-install --channel development`. This verifies the detached signature over the release checksums before extracting the browser. System package repositories are not live yet; Stable packages are also unpublished.
+The installer is at <https://browser.wojticore.eu/install.sh>. Choose a release channel and language with `curl -fsSL https://browser.wojticore.eu/install.sh | bash -s -- --channel development --language pl` (use `en` for English). The installer detects the Linux distribution and verifies signed release checksums before installing. Without `--language`, it asks whether to use English or Polish.
 
 See [Cloudflare deployment status](docs/cloudflare-deploy.md) for the Worker and the GitHub secret needed to enable automatic site deployments.
 
